@@ -593,7 +593,7 @@
         #map-intro:not(.hidden) { animation:map-reveal 2.6s ease both; }
         @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
         @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
-#btn-quest-auto{position:fixed;right:8px;bottom:calc(173px + env(safe-area-inset-bottom));z-index:23;min-height:40px;}#btn-quest-auto[aria-pressed="true"]{background:#134e4a;border-color:#5eead4}</style>
+#btn-quest-auto{position:fixed;right:8px;bottom:calc(173px + env(safe-area-inset-bottom));z-index:23;min-height:40px;}#btn-quest-auto[aria-pressed="true"]{background:#134e4a;border-color:#5eead4}#map-intro[data-biome="vale"]{background:linear-gradient(90deg,transparent,#241436 17%,#241436 83%,transparent);border-color:#d8b4fe;filter:drop-shadow(0 5px 15px #130b24)}#map-intro[data-biome="vale"] #map-intro-name{color:#f3dcff;font-family:Palatino,'Palatino Linotype',Georgia,serif;text-shadow:0 2px #581c87,0 0 14px #c084fc}#map-intro[data-biome="vale"] small,#map-intro[data-biome="vale"]::after{color:#dab6ff}#map-intro[data-biome="marsh"]{background:linear-gradient(90deg,transparent,#370e22 17%,#370e22 83%,transparent);border-color:#fb7185;filter:drop-shadow(0 5px 15px #300718)}#map-intro[data-biome="marsh"] #map-intro-name{color:#ffd0c6;font-family:Cambria,Georgia,serif;letter-spacing:.035em;text-shadow:0 2px #881337,0 0 14px #fb7185}#map-intro[data-biome="marsh"] small,#map-intro[data-biome="marsh"]::after{color:#fda4af}#map-intro small{letter-spacing:.17em}</style>
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -4219,11 +4219,81 @@
                 }
                 ctx.restore();return true;
             }
+            const scenic = {
+                thanhvan:['jade','#b8eec5','#20574a','#83c866','#426b4b','shrine'],
+                trucphong:['jade','#ccf3b5','#285f45','#a5db58','#526b38','bamboo'],
+                vanhai:['jade','#d5ecff','#3c6981','#b9e4e8','#596c82','terrace'],
+                lacma:['vale','#aa8cfa','#392952','#a57eda','#493653','mushroom'],
+                huyenam:['vale','#ade8ce','#244751','#94c891','#374851','crystal'],
+                xichluyen:['vale','#e5a2d5','#4e254d','#e48a99','#663c52','ruin'],
+                huyetanh:['marsh','#e693a8','#502b48','#b55d81','#563041','deadwood'],
+                mocvu:['marsh','#b7c8b1','#364d4c','#86a47e','#434d47','reeds'],
+                nguyetdam:['marsh','#e0b8e1','#493651','#a894c4','#464052','moon']
+            };
+            const lookOf=m=>scenic[m.id]||scenic.thanhvan;
+            function sceneShape(fill, points){ctx.fillStyle=fill;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+            function sceneObject(kind,x,y,size,shade,light){
+                ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+                if(kind==='bamboo'||kind==='reeds'||kind==='deadwood'){
+                    const bamboo=kind==='bamboo', reeds=kind==='reeds';ctx.lineCap='round';
+                    for(let k=0;k<(reeds?6:4);k++){
+                        const u=(k-2)*10, top=-(reeds?31:72)+(k%3)*10;
+                        ctx.strokeStyle=shade;ctx.lineWidth=reeds?2:bamboo?4:7;ctx.beginPath();ctx.moveTo(u,1);ctx.quadraticCurveTo(u+3,top*.45,u+(k-2)*6,top);ctx.stroke();
+                        if(bamboo||reeds){for(let v=0;v<3;v++){const a=u+(k-2)*3, b=top*(.65+v*.13);sceneShape(light,[[a,b],[a+17,b-9],[a+10,b+1],[a-13,b-5]]);}}
+                        else {ctx.beginPath();ctx.moveTo(u,top*.6);ctx.lineTo(u-16,top*.82);ctx.lineTo(u-19,top-3);ctx.moveTo(u,top*.76);ctx.lineTo(u+16,top-8);ctx.stroke();}
+                    }
+                }else if(kind==='mushroom'||kind==='crystal'){
+                    for(let k=0;k<3;k++){const a=k*20-20,z=20+(k%2)*18;
+                        if(kind==='crystal'){sceneShape(shade,[[a-8,0],[a-11,-z+10],[a,-z],[a+11,-z+10],[a+7,0]]);sceneShape(light,[[a,-z],[a+11,-z+10],[a+7,0],[a+2,-6]]);}
+                        else {ctx.fillStyle=shade;ctx.fillRect(a-3,-z,6,z);ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(a,-z,13,7,0,Math.PI,2*Math.PI);ctx.fill();ctx.fillStyle='#f8dafa';ctx.fillRect(a-4,-z-4,3,2);}
+                    }
+                }else{
+                    ctx.fillStyle=shade;ctx.fillRect(-29,-8,58,8);ctx.fillRect(-20,-37,5,31);ctx.fillRect(15,-37,5,31);
+                    if(kind==='moon'){ctx.strokeStyle=light;ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-34,18,.25,Math.PI*1.78);ctx.stroke();}
+                    else if(kind==='ruin'){sceneShape(light,[[-27,-38],[-12,-51],[-2,-41],[8,-47],[28,-37]]);ctx.fillStyle=light;ctx.fillRect(-10,-20,8,3);}
+                    else {sceneShape(light,[[-36,-37],[-21,-44],[0,-56],[21,-44],[36,-37],[22,-34],[-22,-34]]);if(kind==='shrine'){ctx.fillStyle='#fce28c';ctx.fillRect(-3,-33,6,12);}else{ctx.fillStyle=light;ctx.fillRect(-25,-18,50,3);}}
+                }
+                ctx.restore();
+            }
+            function drawRegionalLayers(m){
+                const [biome,light,shade,accent,earth,kind]=lookOf(m), gy=GROUND_Y;
+                if(biome!=='jade'){
+                    const tint=ctx.createLinearGradient(0,0,0,gy);tint.addColorStop(0,shade+'df');tint.addColorStop(.61,shade+'77');tint.addColorStop(1,accent+'59');ctx.fillStyle=tint;ctx.fillRect(0,0,W,gy);
+                }
+                // Distinct silhouettes at the middle distance, behind combat sprites.
+                const stride=biome==='jade'?170:146, offset=cameraX*.48;
+                for(let k=Math.floor(offset/stride)-1;k*stride-offset<W+120;k++){
+                    const x=k*stride-offset, y=gy-18-((k%3+3)%3)*12;
+                    sceneShape(shade+'90',[[x-105,gy],[x-58,y-27],[x-31,y-21],[x+19,y-46],[x+64,y-27],[x+104,gy]]);
+                    sceneObject(kind,x+18,y,.78,shade,accent);
+                }
+                // Slowly drifting low fog or reflected water, confined behind the walkable edge.
+                const flow=(worldTime*(biome==='vale'?17:10)-cameraX*.64), step=220;
+                for(let k=-1;k<=Math.ceil(W/step)+1;k++){
+                    const x=k*step+(flow%step+step)%step;
+                    ctx.fillStyle=accent+(biome==='jade'?'32':'53');ctx.beginPath();ctx.ellipse(x,gy-24,115,biome==='marsh'?10:19,0,0,Math.PI*2);ctx.fill();
+                    if(biome==='marsh'){ctx.fillStyle=light+'72';ctx.fillRect(x-40,gy-18,62,2);ctx.fillRect(x+25,gy-11,23,1);}
+                }
+            }
+            function drawRegionalGround(m){
+                const [biome,light,shade,accent,earth,kind]=lookOf(m), gy=GROUND_Y;
+                const gradient=ctx.createLinearGradient(0,gy,0,H);gradient.addColorStop(0,earth+'cf');gradient.addColorStop(1,shade+'ed');ctx.fillStyle=gradient;ctx.fillRect(0,gy,W,H-gy+4);
+                ctx.fillStyle=accent;ctx.fillRect(0,gy,W,4);ctx.fillStyle=light+'aa';ctx.fillRect(0,gy, W,1);
+                const tile=45, off=cameraX%tile;
+                for(let x=-off;x<W;x+=tile){sceneShape(shade+'a0',[[x,gy+5],[x+5,gy+5],[x+21,gy+15],[x+37,gy+12],[x+42,gy+19],[x+17,gy+22]]);ctx.fillStyle=light+'50';ctx.fillRect(x+8,gy+30,12,2);}
+                const step=236;
+                for(let k=Math.floor(cameraX/step)-1;k*step-cameraX<W+80;k++){
+                    const x=k*step-cameraX+95;
+                    sceneObject(kind,x,gy,.48,shade,accent);
+                }
+            }
             const mapIntro = document.getElementById('map-intro');
             let mapIntroTimer;
             function showMapIntro() {
                 clearTimeout(mapIntroTimer);
                 mapIntro.classList.add('hidden');
+                mapIntro.dataset.biome=lookOf(currentMap)[0];
+                mapIntro.querySelector('small').textContent='✦ '+currentMap.region.toUpperCase()+' ✦';
                 document.getElementById('map-intro-name').textContent = currentMap.name;
                 void mapIntro.offsetWidth;
                 mapIntro.classList.remove('hidden');
@@ -4298,6 +4368,7 @@
 
                 }
 
+                drawRegionalLayers(m);
                 // Các tầng đất đá trên cao có thể nhảy lên đứng
                 const plats = getMapPlatforms(m);
                 plats.forEach(function (pl) {
@@ -4310,6 +4381,8 @@
 
                 // Nền đất chính
                 drawTileStrip(0, GROUND_Y, W, H - GROUND_Y + 4, m.id, false);
+
+                drawRegionalGround(m);
 
                 // Đèn đá & cây cảnh dọc đường
                 for (let x = 180; x < m.width - 120; x += 380) {
