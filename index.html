@@ -4194,33 +4194,6 @@
                 }
             }
 
-            const thanhVanLandscape = new Image();
-            thanhVanLandscape.src = './photo-96931f87.jpg';
-            function drawThanhVanLandscape() {
-                const img = thanhVanLandscape;
-                if (!img.naturalWidth || !img.naturalHeight) return false;
-                ctx.save();
-                ctx.beginPath(); ctx.rect(0,0,W,GROUND_Y + 1); ctx.clip();
-                const scale = Math.max((W+24)/img.naturalWidth,(GROUND_Y+12)/img.naturalHeight);
-                const iw = img.naturalWidth*scale, ih = img.naturalHeight*scale;
-                const travel = Math.max(0, Math.min(1, cameraX / Math.max(1,currentMap.width-W)));
-                ctx.drawImage(img, -(iw-W)*(.42+.16*travel), -(ih-GROUND_Y)*.43, iw, ih);
-                const mistY = GROUND_Y*.83;
-                const haze = ctx.createLinearGradient(0,mistY,0,GROUND_Y);
-                haze.addColorStop(0,'rgba(213,248,255,0)');
-                haze.addColorStop(.65,'rgba(213,248,255,.33)');
-                haze.addColorStop(1,'rgba(9,48,66,.30)');
-                ctx.fillStyle=haze; ctx.fillRect(0,mistY,W,GROUND_Y-mistY+1);
-                for (let k=0;k<3;k++) {
-                    const x=((worldTime*(11+k*3)+k*280)%(W+430))-215;
-                    const y=GROUND_Y*(.68+k*.095);
-                    ctx.save(); ctx.translate(x,y); ctx.scale(2.8,.35);
-                    const fog=ctx.createRadialGradient(0,0,0,0,0,76);
-                    fog.addColorStop(0,'rgba(234,251,255,.25)'); fog.addColorStop(1,'rgba(234,251,255,0)');
-                    ctx.fillStyle=fog; ctx.fillRect(-76,-76,152,152); ctx.restore();
-                }
-                ctx.restore(); return true;
-            }
             const mapIntro = document.getElementById('map-intro');
             let mapIntroTimer;
             function showMapIntro() {
@@ -4237,7 +4210,6 @@
                 sky.addColorStop(0, m.skyTop); sky.addColorStop(0.55, m.skyMid); sky.addColorStop(1, m.skyBot);
                 ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-                if (!(m.id === 'thanhvan' && drawThanhVanLandscape())) {
                 // Mặt trời / Trăng máu + Hào quang đa lớp + Tia nắng chéo (god-rays)
                 const sunX = W * 0.78 - cameraX * 0.02, sunY = H * 0.18;
                 ctx.save();
@@ -4297,8 +4269,6 @@
                 // Đảo nổi tiên hiệp trên bầu trời
                 drawFloatingIsland(W * 0.22 - cameraX * 0.14, H * 0.24, 135, 58, true, m.id);
                 drawFloatingIsland(W * 0.68 - cameraX * 0.18, H * 0.20, 105, 44, false, m.id);
-
-                }
 
                 // Các tầng đất đá trên cao có thể nhảy lên đứng
                 const plats = getMapPlatforms(m);
