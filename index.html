@@ -935,7 +935,7 @@
                         { id: 'merchant', name: 'Thương Nhân Linh Bảo', role: 'shop', x: 460, robe: '#d97706', beard: false }
                     ],
                     mobs: [
-                        { id: 'wolf', name: 'Thanh Lang', type: 'ground', kind: 'wolf', w: 54, h: 42, hp: 90, atk: 12, spd: 85, color: '#475569', accent: '#38bdf8', exp: 26, stones: 12 },
+                        { id: 'wolf', name: 'Thanh Lang Non', type: 'ground', kind: 'wolf', w: 49, h: 38, hp: 64, atk: 8, spd: 68, color: '#475569', accent: '#38bdf8', exp: 26, stones: 12 },
                         { id: 'bat', name: 'Thanh Dơi', type: 'flying', kind: 'bat', w: 46, h: 36, hp: 70, atk: 10, spd: 105, color: '#334155', accent: '#7dd3fc', exp: 24, stones: 10 }
                     ],
                     boss: { id: 'boss_tv', name: 'Thanh Vân Hộ Pháp', type: 'ground', kind: 'golem', w: 72, h: 68, hp: 620, atk: 28, spd: 65, color: '#1e293b', accent: '#38bdf8', exp: 160, stones: 95 }
@@ -969,7 +969,7 @@
             ];
 
             const QUEST_DEFS = [
-                { id: 'q1', npcId: 'elder', title: 'Trừ khử Thanh Lang', desc: 'Tiêu diệt 3 Thanh Lang tại Thanh Vân Sơn.', targetId: 'wolf', need: 3, rewardExp: 90, rewardStones: 60 },
+                { id: 'q1', npcId: 'elder', title: 'Trừ khử Thanh Lang Non', desc: 'Tiêu diệt 3 Thanh Lang Non tại Thanh Vân Sơn.', targetId: 'wolf', need: 3, rewardExp: 90, rewardStones: 60 },
                 { id: 'q2', npcId: 'scout', title: 'Quét sạch Thiết Trư', desc: 'Tiêu diệt 4 Thiết Trư tại Lạc Ma Cốc.', targetId: 'boar', need: 4, rewardExp: 180, rewardStones: 120 },
                 { id: 'q3', npcId: 'hermit', title: 'Trảm U Minh Sứ', desc: 'Tiêu diệt 4 U Minh Sứ tại Huyết Ảnh Cấm Địa.', targetId: 'reaper', need: 4, rewardExp: 320, rewardStones: 240 }
             ];
@@ -2348,13 +2348,14 @@
             }
 
             /* === 8. QUÁI VẬT & SÁT THƯƠNG === */
-            function spawnEnemy(isBoss) {
+            function spawnEnemy(isBoss, forcedId, spawnX) {
                 const def = isBoss
                     ? currentMap.boss
-                    : currentMap.mobs[Math.floor(Math.random() * currentMap.mobs.length)];
+                    : (forcedId ? currentMap.mobs.find(m => m.id === forcedId) : currentMap.mobs[Math.floor(Math.random() * currentMap.mobs.length)]);
                 if (!def) return;
 
                 let sx = Math.max(180, Math.min(currentMap.width - 180, player.x + (Math.random() < 0.5 ? -1 : 1) * (240 + Math.random() * 240)));
+                if (!isBoss && currentMap.id === 'thanhvan') sx = Math.max(560, Number.isFinite(spawnX) ? spawnX : sx);
                 if (isBoss) sx = Math.max(260, Math.min(currentMap.width - 260, player.x + 260));
                 const isFly = def.type === 'flying';
                 const baseFlyH = isFly ? (96 + Math.random() * 62) : 0;
@@ -5499,8 +5500,13 @@
                 document.getElementById('skill-bar').classList.remove('hidden');
                 updateSkillBarSprites();
                 if (enemies.length === 0) {
-                    spawnEnemy(false);
-                    spawnEnemy(false);
+                    if (currentMap.id === 'thanhvan') {
+                        spawnEnemy(false, 'wolf', 600);
+                        spawnEnemy(false, 'wolf', 780);
+                    } else {
+                        spawnEnemy(false);
+                        spawnEnemy(false);
+                    }
                 }
                 updateHUD();
             }
@@ -5545,8 +5551,13 @@
                 player.y = GROUND_Y;
                 cameraX = Math.max(0, Math.min(Math.max(0, currentMap.width - W), player.x - W * 0.4));
                 bannerText = { text: '🗺️ ' + currentMap.name.toUpperCase(), color: '#7dd3fc', life: 1.8 };
-                spawnEnemy(false);
-                spawnEnemy(false);
+                if (next.id === 'thanhvan' && !fromLeft) {
+                    spawnEnemy(false, 'wolf', 600);
+                    spawnEnemy(false, 'wolf', 780);
+                } else {
+                    spawnEnemy(false);
+                    spawnEnemy(false);
+                }
                 updateHUD();
             }
 
