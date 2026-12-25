@@ -559,7 +559,33 @@
             gap: 10px;
             font-size: 12px;
         }
-    </style>
+    
+        /* HUD: separate the skill dock, movement and top information. */
+        #skill-bar { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); grid-template-columns: repeat(9,minmax(0,1fr)); gap: 4px; width: min(560px, calc(100% - 16px)); padding: 4px; border-radius: 14px; background: rgba(2,6,23,.82); }
+        #skill-bar .skill-btn { width: 100%; height: clamp(38px,11vw,54px); min-width: 0; border-radius: 10px; }
+        #move-controls { bottom: calc(78px + env(safe-area-inset-bottom)); }
+        #npc-prompt { bottom: calc(86px + env(safe-area-inset-bottom)); }
+        @media (max-width: 600px) and (orientation: portrait) {
+          #hud-top { position: fixed; z-index: 20; top: calc(6px + env(safe-area-inset-top)); left: 6px; right: 6px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 5px; align-items: start; pointer-events: none; }
+          #hud-left, #hud-right, #boss-hud { position: static; min-width: 0; }
+          #hud-left { grid-column: 1; grid-row: 1; }
+          #hud-right { grid-column: 2; grid-row: 1; align-items: stretch; }
+          #boss-hud { grid-column: 1 / -1; grid-row: 2; width: auto; transform: none; }
+          #hud-left .player-card { padding: 5px; gap: 5px; }
+          #hud-left .bars-col { flex: 1; width: auto; min-width: 0; }
+          #hud-left .avatar-wrap { width: 36px; height: 42px; }
+          .bars-head { font-size: 9px; flex-wrap: wrap; column-gap: 3px; }
+          .realm-badge { font-size: 7px; }
+          .quest-tracker { padding: 5px 6px; max-width: none; }
+          #btn-breakthrough { animation: none; }
+          .top-pill { padding: 5px; gap: 3px; flex-wrap: wrap; justify-content: center; font-size: 10px; }
+          .hud-btns-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
+          .hud-btns-row .hud-btn { pointer-events: auto; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: 10px; line-height: 1.12; overflow-wrap: anywhere; }
+          #move-controls { left: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); gap: 6px; }
+          #move-controls .touch-btn { width: 44px; height: 44px; }
+          #npc-prompt { right: 8px; left: auto; bottom: calc(72px + env(safe-area-inset-bottom)); transform: none; max-width: calc(100% - 164px); min-height: 40px; padding: 4px 8px; font-size: 11px; }
+        }
+#btn-auto {position:fixed;right:8px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:23;min-height:42px;padding:6px 10px;max-width:45vw} #btn-auto[aria-pressed="true"]{background:#14532d;border-color:#4ade80} </style>
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -614,6 +640,7 @@
     </div>
 
     <!-- HUD Trái -->
+    <div id="hud-top">
     <div id="hud-left" class="hidden">
         <div class="glass player-card">
             <div class="avatar-wrap">
@@ -670,7 +697,7 @@
             <span style="color:#fda4af">☠️ <span id="hud-kills">0</span></span>
         </div>
         <div class="hud-btns-row">
-            <button id="btn-auto" class="glass hud-btn">🤖 Auto: Tắt</button>
+            
             <button id="btn-fly" class="glass hud-btn">🗡️ Ngự Kiếm (F)</button>
             <button id="btn-open-bag" class="glass hud-btn">🎒 Túi Đồ (B)</button>
             <button id="btn-open-quest" class="glass hud-btn">📜 Nhiệm Vụ (Q)</button>
@@ -680,6 +707,9 @@
         </div>
     </div>
 
+    </div>
+
+    <button id="btn-auto" class="glass hud-btn hidden" aria-pressed="false">🤖 Auto: Tắt</button>
     <!-- Nút tương tác NPC / Cổng -->
     <button id="npc-prompt" class="glass hidden">E • Tương tác</button>
 
@@ -1253,6 +1283,8 @@
             let currentMap = MAPS[0];
             let gameStarted = false;
             let autoMode = false;
+            let pillCooldown = 0;
+            const pillPrice = 12;
             let worldTime = 0;
             let cameraX = 0;
             let hitstop = 0;
@@ -1347,7 +1379,7 @@
                 cd: { attack: 0, blast: 0, dash: 0, beam: 0, shield: 0, nova: 0, buff: 0 },
                 maxCd: { attack: 0.24, blast: 1.15, dash: 1.5, beam: 6.5, shield: 10.0, nova: 5.5, buff: 14.0 },
                 equipped: { weapon: null, robe: null, bracer: null, boots: null, relic: null },
-                inventory: []
+                inventory: Array.from({length: 3}, () => ({ consumable: 'healing-pill' }))
             };
 
             /* === 6. HỆ THỐNG CHỈ SỐ, VẬT PHẨM & NGOẠI HÌNH === */
@@ -4268,6 +4300,17 @@
                 }
             }
 
+            function useHealingPill() {
+                if (pillCooldown > 0 || player.hp <= 0 || player.hp >= player.maxHp) return false;
+                const index = player.inventory.findIndex(it => it.consumable === 'healing-pill');
+                if (index < 0) return false;
+                player.inventory.splice(index, 1);
+                player.hp = Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.35));
+                pillCooldown = 4;
+                addFloat(player.x, player.y - 80, '💊 Hồi Huyết Đan', '#4ade80', 14);
+                updateHUD();
+                return true;
+            }
             function openShopModal() {
                 const items = [0, 1, 2, 3].map(function (rIdx) {
                     return createItem(rIdx);
@@ -4283,7 +4326,15 @@
                         '</div>';
                 });
                 html += '</div>';
+                html += '<div class="item-card"><strong>💊 Hồi Huyết Đan</strong><div>Hồi 35% máu tối đa</div><button class="btn-mini btn-equip" id="buy-healing-pill">Mua ' + pillPrice + '💎</button></div>';
                 showModal('🏮 Cửa Hàng Linh Bảo', html);
+                document.getElementById('buy-healing-pill').onclick = () => {
+                    if (player.stones < pillPrice) { saveNotice('Không đủ linh thạch.'); return; }
+                    player.stones -= pillPrice;
+                    player.inventory.push({consumable:'healing-pill'});
+                    updateHUD();
+                    saveNotice('Đã mua Hồi Huyết Đan.');
+                };
                 document.querySelectorAll('[data-buy]').forEach(function (btn) {
                     btn.onclick = function () {
                         const it = items[Number(btn.getAttribute('data-buy'))];
@@ -4317,6 +4368,7 @@
                     html += '<div style="color:#94a3b8;font-size:12px">Túi đồ trống. Hãy đi đánh quái hoặc mua ở Cửa Hàng.</div>';
                 } else {
                     player.inventory.forEach(function (it, idx) {
+                        if (it.consumable === 'healing-pill') return;
                         const rInfo = RARITIES[it.rarityIdx];
                         html += '<div class="item-card ' + rInfo.cls + '">' +
                             '<div style="font-weight:900">' + it.name + '</div>' +
@@ -4328,7 +4380,11 @@
                     });
                 }
                 html += '</div>';
+                const pills = player.inventory.filter(it => it.consumable === 'healing-pill').length;
+                if (pills) html += '<div class="item-card"><strong>💊 Hồi Huyết Đan ×' + pills + '</strong><button class="btn-mini btn-equip" id="use-healing-pill">Dùng</button></div>';
                 showModal('🎒 Túi Đồ & Trang Bị', html);
+                const pillButton = document.getElementById('use-healing-pill');
+                if (pillButton) pillButton.onclick = () => { if (useHealingPill()) openBagModal(); else saveNotice('Máu đang đầy hoặc đan chưa hồi.'); };
 
                 document.querySelectorAll('[data-eq]').forEach(function (btn) {
                     btn.onclick = function () {
@@ -4778,6 +4834,8 @@
             }
 
             function update(dt) {
+                pillCooldown = Math.max(0, pillCooldown - dt);
+                if (autoMode && player.hp <= player.maxHp * 0.4) useHealingPill();
                 Object.keys(player.cd).forEach(function (k) { if (player.cd[k] > 0) player.cd[k] -= dt; });
                 if (player.comboTimer > 0) player.comboTimer -= dt;
                 if (player.attackAnim > 0) player.attackAnim -= dt;
@@ -5498,6 +5556,7 @@
                 document.getElementById('hud-right').classList.remove('hidden');
                 document.getElementById('move-controls').classList.remove('hidden');
                 document.getElementById('skill-bar').classList.remove('hidden');
+                document.getElementById('btn-auto').classList.remove('hidden');
                 updateSkillBarSprites();
                 if (enemies.length === 0) {
                     if (currentMap.id === 'thanhvan') {
@@ -5523,7 +5582,7 @@
                 if (!gameStarted) return;
                 autoMode = !autoMode;
                 const btn = document.getElementById('btn-auto');
-                if (btn) btn.textContent = autoMode ? '🤖 Auto: Bật' : '🤖 Auto: Tắt';
+                if (btn) { btn.textContent = autoMode ? '🤖 Auto: Bật' : '🤖 Auto: Tắt'; btn.setAttribute('aria-pressed', String(autoMode)); }
                 addFloat(player.x, player.y - 80, autoMode ? '🤖 Bật Auto Đánh' : 'Tắt Auto Đánh', '#fde047', 15);
             }
 
@@ -5700,6 +5759,7 @@
                 document.getElementById('hud-right').classList.add('hidden');
                 document.getElementById('move-controls').classList.add('hidden');
                 document.getElementById('skill-bar').classList.add('hidden');
+                document.getElementById('btn-auto').classList.add('hidden');
                 document.getElementById('boss-hud').classList.add('hidden');
                 document.getElementById('npc-prompt').classList.add('hidden');
                 renderPreview();
