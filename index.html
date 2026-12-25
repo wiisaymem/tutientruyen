@@ -561,7 +561,7 @@
         }
     
         /* HUD: separate the skill dock, movement and top information. */
-        #skill-bar { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); grid-template-columns: repeat(9,minmax(0,1fr)); gap: 4px; width: min(560px, calc(100% - 16px)); padding: 4px; border-radius: 14px; background: rgba(2,6,23,.82); }
+        #skill-bar { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; width: min(560px, calc(100% - 16px)); padding: 4px; border-radius: 14px; background: rgba(2,6,23,.82); }
         #skill-bar .skill-btn { width: 100%; height: clamp(38px,11vw,54px); min-width: 0; border-radius: 10px; }
         #move-controls { bottom: calc(78px + env(safe-area-inset-bottom)); }
         #npc-prompt { bottom: calc(86px + env(safe-area-inset-bottom)); }
@@ -682,7 +682,7 @@
             <button id="qt-claim-btn" class="btn-claim-mini hidden">🎁 Nhận Thưởng</button>
         </div>
 
-        <button id="btn-breakthrough" class="hidden">⚡ ĐỘT PHÁ THIÊN KIẾP (O)</button>
+        <button id="btn-breakthrough" class="hidden">⚡ ĐỘT PHÁ (O)</button>
     </div>
 
     <!-- HUD Boss -->
@@ -738,9 +738,6 @@
         <button class="glass skill-btn" data-skill="beam" title="I • Đại Chiêu"><span class="skill-sprite" id="spr-beam"></span><span class="ky">I</span><div class="cd-overlay" id="cd-beam"></div></button>
         <button class="glass skill-btn" data-skill="shield" title="H • Hộ Thể"><span class="skill-sprite" id="spr-shield"></span><span class="ky">H</span><div class="cd-overlay" id="cd-shield"></div></button>
         <button class="glass skill-btn" data-skill="nova" title="N • Bộc Phát"><span class="skill-sprite" id="spr-nova"></span><span class="ky">N</span><div class="cd-overlay" id="cd-nova"></div></button>
-        <button class="glass skill-btn" data-skill="buff" title="M • Cường Hóa"><span class="skill-sprite" id="spr-buff"></span><span class="ky">M</span><div class="cd-overlay" id="cd-buff"></div></button>
-        <button class="glass skill-btn" data-skill="charge" title="U • Tụ Khí"><span class="skill-sprite" id="spr-charge"></span><span class="ky">U</span></button>
-        <button class="glass skill-btn" data-skill="breakthrough" title="O • Đột Phá"><span class="skill-sprite" id="spr-breakthrough"></span><span class="ky">O</span></button>
     </div>
 
     <!-- Modal dùng chung -->
@@ -1514,6 +1511,8 @@
                 };
             }
 
+            const innateFocus={sword:['Kiếm Tâm',.08],mage:['Pháp Tướng',.10],demon:['Ma Huyết',.09]};
+            function focusRate(){return innateFocus[currentSect.id][1];}
             function recalcStats(fullHeal) {
                 const r = REALMS[player.realmIdx] || REALMS[0];
                 let eqHp = 0, eqMp = 0, eqAtk = 0, eqDef = 0;
@@ -1529,7 +1528,7 @@
 
                 player.maxHp = Math.round(r.hp + currentSect.hpBonus + eqHp);
                 player.maxMp = Math.round(r.mp + currentSect.mpBonus + eqMp);
-                player.atk = Math.round((r.atk + eqAtk) * currentSect.atkMult);
+                player.atk = Math.round((r.atk + eqAtk) * currentSect.atkMult * (1+focusRate()));
                 player.def = Math.round(currentSect.defBase + player.realmIdx * 4 + eqDef);
                 player.crit = Math.min(0.85, currentSect.critBonus + player.realmIdx * 0.02);
 
@@ -4636,7 +4635,7 @@
                 html += '</div>';
                 const pills = player.inventory.filter(it => it.consumable === 'healing-pill').length;
                 if (pills) html += '<div class="item-card"><strong>💊 Hồi Huyết Đan ×' + pills + '</strong><button class="btn-mini btn-equip" id="use-healing-pill">Dùng</button></div>';
-                showModal('🎒 Túi Đồ & Trang Bị', html);
+                showModal('🎒 Túi Đồ & Trang Bị', '<div class="item-card"><b>Nội tại môn phái</b><span>'+innateFocus[currentSect.id][0]+' · Công +'+Math.round(focusRate()*100)+'%</span><span>Tụ Khí · hồi 9 linh lực/giây (cơ bản 6 + nội tại 3)</span><small>Công: '+player.atk+' · Thủ: '+player.def+' · Máu: '+player.maxHp+' · Linh lực: '+player.maxMp+'</small></div>'+html);
                 const pillButton = document.getElementById('use-healing-pill');
                 if (pillButton) pillButton.onclick = () => { if (useHealingPill()) openBagModal(); else saveNotice('Máu đang đầy hoặc đan chưa hồi.'); };
 
@@ -5118,7 +5117,7 @@
                     const sCol = currentSect.id === 'mage' ? '#d8b4fe' : (currentSect.id === 'demon' ? '#fda4af' : '#7dd3fc');
                     spawnParticles(player.x + (Math.random() - 0.5) * 48, player.y - Math.random() * 54, sCol, 1, 60, 2.8, -110, { shape: 'rune' });
                 }
-                if (!player.charging) player.mp = Math.min(player.maxMp, player.mp + 6 * dt);
+                if (!player.charging) player.mp = Math.min(player.maxMp, player.mp + 9 * dt);
 
                 let md = 0;
                 if (keys['KeyA'] || keys['ArrowLeft']) md -= 1;
@@ -5956,8 +5955,6 @@
                 if (e.code === 'KeyI') doBeam();
                 if (e.code === 'KeyH') doShield();
                 if (e.code === 'KeyN') doNova();
-                if (e.code === 'KeyM') doBuff();
-                if (e.code === 'KeyU') doCharge();
                 if (e.code === 'KeyO') doBreakthrough();
                 if (e.code === 'KeyB') openBagModal();
                 if (e.code === 'KeyQ') openQuestModal();
@@ -6030,9 +6027,6 @@
                     else if (sk === 'beam') doBeam();
                     else if (sk === 'shield') doShield();
                     else if (sk === 'nova') doNova();
-                    else if (sk === 'buff') doBuff();
-                    else if (sk === 'charge') doCharge();
-                    else if (sk === 'breakthrough') doBreakthrough();
                 });
             });
             document.getElementById('btn-open-bag').onclick = openBagModal;
