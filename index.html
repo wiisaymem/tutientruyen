@@ -4134,32 +4134,30 @@
                 }
             }
 
-            const thanhVanLandscape = new Image();
-            thanhVanLandscape.src = './photo-96931f87.jpg';
-            function drawThanhVanLandscape() {
-                const img = thanhVanLandscape;
-                if (!img.naturalWidth || !img.naturalHeight) return false;
-                ctx.save();
-                ctx.beginPath(); ctx.rect(0,0,W,GROUND_Y + 1); ctx.clip();
-                const scale = Math.max((W+24)/img.naturalWidth,(GROUND_Y+12)/img.naturalHeight);
-                const iw = img.naturalWidth*scale, ih = img.naturalHeight*scale;
-                const travel = Math.max(0, Math.min(1, cameraX / Math.max(1,currentMap.width-W)));
-                ctx.drawImage(img, -(iw-W)*(.42+.16*travel), -(ih-GROUND_Y)*.43, iw, ih);
-                const mistY = GROUND_Y*.83;
-                const haze = ctx.createLinearGradient(0,mistY,0,GROUND_Y);
-                haze.addColorStop(0,'rgba(213,248,255,0)');
-                haze.addColorStop(.65,'rgba(213,248,255,.33)');
-                haze.addColorStop(1,'rgba(9,48,66,.30)');
-                ctx.fillStyle=haze; ctx.fillRect(0,mistY,W,GROUND_Y-mistY+1);
-                for (let k=0;k<3;k++) {
-                    const x=((worldTime*(11+k*3)+k*280)%(W+430))-215;
-                    const y=GROUND_Y*(.68+k*.095);
-                    ctx.save(); ctx.translate(x,y); ctx.scale(2.8,.35);
-                    const fog=ctx.createRadialGradient(0,0,0,0,0,76);
-                    fog.addColorStop(0,'rgba(234,251,255,.25)'); fog.addColorStop(1,'rgba(234,251,255,0)');
-                    ctx.fillStyle=fog; ctx.fillRect(-76,-76,152,152); ctx.restore();
+            const scenery = ['photo-1a1ff3b7.jpg','photo-8e7f44c8.png','photo-dc382f84.png','photo-4a82a42c.png'].map(src=>{const im=new Image();im.src='./'+src;return im;});
+            function tileScenery(im,y,height,offset,alpha=1){
+                if(!im.naturalWidth) return;
+                const width=height*im.naturalWidth/im.naturalHeight;
+                const start=-((offset%width+width)%width);
+                ctx.globalAlpha=alpha;
+                for(let x=start;x<W;x+=width) ctx.drawImage(im,x,y,width+.5,height);
+                ctx.globalAlpha=1;
+            }
+            function drawParallaxScenery(){
+                const [sky,mountain,cloud,crane]=scenery;
+                if(!sky.naturalWidth||!mountain.naturalWidth||!cloud.naturalWidth) return false;
+                ctx.save();ctx.beginPath();ctx.rect(0,0,W,GROUND_Y+1);ctx.clip();
+                tileScenery(sky,0,GROUND_Y,cameraX*.025);
+                tileScenery(mountain,GROUND_Y*.19,GROUND_Y*.81,cameraX*.24+100);
+                tileScenery(cloud,GROUND_Y*.47,GROUND_Y*.45,cameraX*.40-worldTime*13,.62);
+                if(crane.naturalWidth){
+                    const x=((worldTime*57+W*.28)%(W+190))-85;
+                    const y=GROUND_Y*.30+Math.sin(worldTime*2.8)*6;
+                    const n=crane.naturalHeight, s=crane.naturalWidth, cut=Math.round(n*.55), d=86;
+                    ctx.drawImage(crane,0,0,s,cut,x,y,d,d*cut/n);
+                    ctx.drawImage(crane,0,cut,s,n-cut,x,y+d*cut/n,d,d*(n-cut)/n*(.55+.45*Math.sin(worldTime*10))+.5);
                 }
-                ctx.restore(); return true;
+                ctx.restore();return true;
             }
             const mapIntro = document.getElementById('map-intro');
             let mapIntroTimer;
@@ -4177,7 +4175,7 @@
                 sky.addColorStop(0, m.skyTop); sky.addColorStop(0.55, m.skyMid); sky.addColorStop(1, m.skyBot);
                 ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-                if (!(m.id === 'thanhvan' && drawThanhVanLandscape())) {
+                if (!(drawParallaxScenery())) {
                 // Mặt trời / Trăng máu + Hào quang đa lớp + Tia nắng chéo (god-rays)
                 const sunX = W * 0.78 - cameraX * 0.02, sunY = H * 0.18;
                 ctx.save();
