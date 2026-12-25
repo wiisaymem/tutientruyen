@@ -673,7 +673,7 @@
                     <div id="bar-exp" class="bar-fill" style="background:linear-gradient(90deg,#d97706,#fde047);width:0%"></div>
                     <div id="text-exp" class="bar-text" style="color:#fff;text-shadow:0 1px 3px #0f172a,0 0 3px #0f172a">EXP 0%</div>
                 </div>
-                <div id="hud-tuvi" class="hud-tuvi"><b>Tu vi</b><span id="hud-tuvi-number">0 / 25</span></div>
+                <div id="hud-tuvi" class="hud-tuvi"><b>Tu vi</b><span id="hud-tuvi-number">0</span></div>
             </div>
         </div>
 
@@ -5085,7 +5085,7 @@
                 const expPct=Math.max(0,Math.min(100,(totalCultivation()-lo)/(hi-lo)*100));
                 document.getElementById('bar-exp').style.width = expPct + '%';
                 document.getElementById('text-exp').textContent = 'EXP '+Math.floor(expPct)+'%';
-                document.getElementById('hud-tuvi-number').textContent=totalCultivation().toLocaleString('vi-VN')+' / '+hi.toLocaleString('vi-VN');
+                document.getElementById('hud-tuvi-number').textContent=totalCultivation().toLocaleString('vi-VN');
                 for(const [sk,idx] of [['shield',1],['nova',2]]){const btn=document.querySelector('[data-skill="'+sk+'"]');if(btn){btn.style.opacity=player.realmIdx<idx?'.52':'';btn.setAttribute('aria-label',player.realmIdx<idx?'Khóa · Mở tại '+REALMS[idx].name:btn.title);}}
                 document.getElementById('btn-breakthrough').classList.toggle('hidden', !(readyToBreak()));
 
