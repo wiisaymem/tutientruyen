@@ -594,7 +594,7 @@
         @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
         @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
 #quest-route{display:block;width:100%;background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer}#quest-route[aria-pressed=true]{color:#a7f3d0}#quest-route .quest-tracker-title,#quest-route .quest-tracker-desc{display:block}#hud-avatar-btn{border:0;background:none;padding:0;cursor:pointer;color:inherit}</style>
-<style>.char-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:2;background:#111827;padding:4px 0}.char-tabs button,.modal-body [data-page],.modal-body [data-learn],.modal-body [data-forge],#item-detail button{border:1px solid #546881;border-radius:8px;background:#223348;color:#fff;padding:6px;min-height:38px;font-size:11px}.char-tabs button[aria-pressed=true]{background:#134e4a;border-color:#5eead4}.bag-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bag-grid>button,.bag-grid>span{aspect-ratio:1;min-width:0;border:1px solid #3b5067;background:#182536;border-radius:7px;color:white;padding:3px;font-size:20px}.bag-grid>button[aria-pressed=true]{border-color:#fde68a}.char-skill-icon{width:34px;flex:0 0 34px}.char-skill-icon svg{width:100%;display:block}.slot-box button{min-height:28px}</style><style>.gear-sprite{width:32px;height:32px;vertical-align:middle;margin-right:4px}.bag-grid .gear-sprite{width:100%;height:100%;margin:0;display:block}.slot-box .gear-sprite{display:block;margin:0 auto 3px}.char-tabs button{white-space:nowrap}</style><style>.hud-tuvi{display:flex;justify-content:space-between;gap:5px;align-items:center;padding:2px 4px;border:1px solid #46756d;border-radius:6px;background:#122f35;color:#e4fff6;font-size:10px;line-height:1.25;font-variant-numeric:tabular-nums;min-width:0}.hud-tuvi b{color:#fce39e;white-space:nowrap}.hud-tuvi span{text-align:right;overflow-wrap:anywhere}</style></head>
+<style>.char-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:2;background:#111827;padding:4px 0}.char-tabs button,.modal-body [data-page],.modal-body [data-learn],.modal-body [data-forge],#item-detail button{border:1px solid #546881;border-radius:8px;background:#223348;color:#fff;padding:6px;min-height:38px;font-size:11px}.char-tabs button[aria-pressed=true]{background:#134e4a;border-color:#5eead4}.bag-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bag-grid>button,.bag-grid>span{aspect-ratio:1;min-width:0;border:1px solid #3b5067;background:#182536;border-radius:7px;color:white;padding:3px;font-size:20px}.bag-grid>button[aria-pressed=true]{border-color:#fde68a}.char-skill-icon{width:34px;flex:0 0 34px}.char-skill-icon svg{width:100%;display:block}.slot-box button{min-height:28px}</style><style>.gear-sprite{width:32px;height:32px;vertical-align:middle;margin-right:4px}.bag-grid .gear-sprite{width:100%;height:100%;margin:0;display:block}.slot-box .gear-sprite{display:block;margin:0 auto 3px}.char-tabs button{white-space:nowrap}</style><style>.hud-tuvi{display:flex;justify-content:space-between;gap:5px;align-items:center;padding:2px 4px;border:1px solid #46756d;border-radius:6px;background:#122f35;color:#e4fff6;font-size:10px;line-height:1.25;font-variant-numeric:tabular-nums;min-width:0}.hud-tuvi b{color:#fce39e;white-space:nowrap}.hud-tuvi span{text-align:right;overflow-wrap:anywhere}</style><style>.quest-confirm{min-height:44px;padding:10px 14px;font-size:14px}</style></head>
 <body>
     <canvas id="game-canvas"></canvas>
 
@@ -680,7 +680,6 @@
         <div id="quest-tracker" class="glass quest-tracker">
             <button id="quest-route" aria-pressed="false" aria-label="Bắt đầu tự làm nhiệm vụ"><span class="quest-tracker-title" id="qt-title">📜 Chưa có nhiệm vụ</span>
             <span class="quest-tracker-desc" id="qt-desc">Gặp NPC có dấu ! vàng để nhận nhiệm vụ.</span></button>
-            <button id="qt-claim-btn" class="btn-claim-mini hidden">🎁 Nhận Thưởng</button>
         </div>
 
         <button id="btn-breakthrough" class="hidden">⚡ ĐỘT PHÁ (O)</button>
@@ -4591,6 +4590,7 @@
 
             /* === 11. GIAO DIỆN TƯƠNG TÁC (NPC, TÚI ĐỒ, NHIỆM VỤ, BẢN ĐỒ) === */
             function closeModal() {
+                if(questConversation){questConversation=false;if(questRun)stopQuestRun();}
                 document.getElementById('modal-backdrop').classList.add('hidden');
             }
             document.getElementById('modal-close').onclick = closeModal;
@@ -4613,7 +4613,7 @@
                 } else if (nearbyInteract.type === 'npc') {
                     const npc = nearbyInteract.npc;
                     if (npc.role === 'shop') openShopModal();
-                    else { registerVisit(npc.id); openQuestModal(npc.id); }
+                    else openQuestModal(npc.id);
                 }
             }
 
@@ -4769,23 +4769,37 @@
                 saveNotice(next?.mapId===q.mapId?'Đã nhận thưởng. Mở nhiệm vụ tiếp theo.':mainRouteText());
                 updateHUD();return true;
             }
-            function questWords(npcId,q,done){
-                const npc=currentMap.npcs.find(n=>n.id===npcId);
-                const line=done?'Đạo hữu đã giữ lời. Hãy nhận linh thạch và tu vi này.':'Đạo hữu, xin giúp ta: '+q.desc;
-                return '<div class="item-card" role="status"><b>'+(npc?.name||'Người giao nhiệm vụ')+'</b><span>'+line+'</span><b>Đạo hữu</b><span>'+(done?'Đa tạ chỉ giáo. Ta sẽ tiếp tục lên đường.':'Ta xin nhận việc, quyết không phụ lời gửi gắm.')+'</span></div>';
-            }
-            function openQuestModal(npcId,exchange=''){
-                const npc=currentMap.npcs.find(n=>n.id===npcId);
-                const local=QUEST_DEFS.filter(q=>q.mapId===currentMap.id);
-                let html=exchange+(npc?.dialogue?'<p style="color:#e2e8f0">'+npc.dialogue+'</p>':'');
-                if(npc?.role==='scout'||mainGate()!==0) html+='<p style="color:#fde68a">Chính tuyến · '+mainRouteText()+'</p>';
-                for(const q of local){const s=questState[q.id],reward=cultivationReward(q.rewardExp)+' Tu vi · '+Math.round(q.rewardStones*lapReward())+' linh thạch';
-                    let control=s.claimed?'Đã nhận thưởng':!canTake(q)?'Khóa · hoàn tất bước chính tuyến trước':s.completed?(nearQuestGiver(q)?'<button class="btn-mini btn-equip" data-claim="'+q.id+'">Nhận thưởng</button>':'Về NPC giao nhiệm vụ'):s.accepted?'Đang làm':nearQuestGiver(q)?'<button class="btn-mini btn-equip" data-accept="'+q.id+'">Nhận</button>':'Gặp NPC giao nhiệm vụ';
-                    html+='<div class="list-card"><div><b>'+q.title+' ('+s.progress+'/'+q.need+')</b><br><small>'+q.desc+'<br>'+reward+'</small></div><span>'+control+'</span></div>';
+            let questConversation=false;
+            function openQuestModal(npcId){
+                const npc=currentMap.npcs.find(n=>n.id===npcId), q=mainQuest();
+                if(npc && q?.mapId===currentMap.id){
+                    const s=questState[q.id];
+                    if(npc.id===q.npcId&&nearQuestGiver(q)&&(!s.accepted||s.completed))return beginQuestConversation(q,npc,s.completed?'reward':'accept');
+                    if(npc.id===q.targetId&&q.kind==='meet'&&s.accepted&&!s.completed)return beginQuestConversation(q,npc,'visit');
                 }
-                showModal(npc?npc.name:'📜 Nhiệm vụ · '+currentMap.name,html);
-                document.querySelectorAll('[data-accept]').forEach(b=>b.onclick=()=>{const q=local.find(x=>x.id===b.dataset.accept);if(q&&canTake(q)&&nearQuestGiver(q)){acceptLocalQuest(q);openQuestModal(npcId,questWords(npcId,q,false));}});
-                document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const q=local.find(x=>x.id===b.dataset.claim);if(q&&claimQuest(q.id))openQuestModal(npcId,questWords(npcId,q,true));});
+                const text=npc?.dialogue||'Đọc chính tuyến rồi đến gặp người giao nhiệm vụ để trò chuyện.';
+                showModal(npc?.name||'📜 Chính tuyến','<p>'+text+'</p><div class="item-card"><b>'+(q?.title||'Đã xong chuỗi')+'</b><span>'+mainRouteText()+'</span></div>');
+            }
+            function beginQuestConversation(q,npc,kind){
+                const s=questState[q.id];
+                if(!s||q!==mainQuest()||currentMap.id!==q.mapId||Math.abs(npc.x-player.x)>78)return;
+                questConversation=true;player.vx=0;
+                const intro=kind==='reward'?'Đạo hữu đã trở về. Ta đã nghe tin đường này yên ổn hơn nhờ đạo hữu.':kind==='visit'?'Ta đã chờ đạo hữu ở đây. Đường trước mặt chẳng được yên bình.':(npc.dialogue||'Đạo hữu đến vừa đúng lúc. Ta có việc muốn nhờ.');
+                const instruction=kind==='reward'?'Đã hoàn thành «'+q.title+'». Xin nhận '+cultivationReward(q.rewardExp)+' tu vi và '+Math.round(q.rewardStones*lapReward())+' linh thạch.':kind==='visit'?'Cẩn thận yêu thú ngoài lối chính. Hãy quay lại gặp người giao nhiệm vụ, báo rằng đã gặp ta.':q.desc;
+                const hero=kind==='reward'?'Đa tạ tiền bối.':kind==='visit'?'Ta đã rõ, xin quay về báo lại.':'Vãn bối xin nhận lời.';
+                const label=kind==='reward'?'Nhận thưởng':kind==='visit'?'Đã hiểu':'Nhận nhiệm vụ';
+                const box=(speaker,words)=>'<div class="item-card"><b>'+speaker+'</b><span>'+words+'</span></div>';
+                const step=(last)=>{
+                    showModal(npc.name,box(npc.name,intro)+(last?box(npc.name,instruction)+box('Đạo hữu',hero):'')+'<button class="btn-mini btn-equip quest-confirm" id="quest-dialog-step">'+(last?label:'Tiếp tục')+'</button>');
+                    const b=document.getElementById('quest-dialog-step');b.onclick=()=>{
+                        if(!last){step(true);return;}
+                        if(!questConversation||q!==mainQuest())return;
+                        if(kind==='accept'){if(s.accepted||!canTake(q)||!nearQuestGiver(q))return;acceptLocalQuest(q);}
+                        else if(kind==='reward'){if(!claimQuest(q.id))return;if(questRun)questRun=mainQuest()||q;}
+                        else registerVisit(npc.id);
+                        questConversation=false;closeModal();updateHUD();
+                    };b.focus();
+                };step(false);
             }
 
             function openMapModal() {
@@ -5090,17 +5104,13 @@
                 document.getElementById('btn-breakthrough').classList.toggle('hidden', !(readyToBreak()));
 
                 const q = mainQuest();
-                const claimBtn = document.getElementById('qt-claim-btn');
                 if (q && q.mapId===currentMap.id && questState[q.id].accepted && !questState[q.id].claimed) {
                     const qs = questState[q.id];
                     document.getElementById('qt-title').textContent = '📜 ' + q.title + ' (' + qs.progress + '/' + q.need + ')';
                     document.getElementById('qt-desc').textContent = q.desc;
-                    claimBtn.classList.toggle('hidden', !qs.completed);
-                    claimBtn.onclick = function () { if(claimQuest(q.id))openQuestModal(q.npcId,questWords(q.npcId,q,true)); };
                 } else {
                     document.getElementById('qt-title').textContent = '📜 Chính tuyến · Vòng '+(mapLap+1);
                     document.getElementById('qt-desc').textContent = mainRouteText();
-                    claimBtn.classList.add('hidden');
                 }
                 document.getElementById('qt-desc').textContent += questRun?' · Chạm để dừng':' · Chạm để tự làm';
 
@@ -5144,6 +5154,7 @@
             }
 
             function update(dt) {
+                if(questConversation)return;
                 pillCooldown = Math.max(0, pillCooldown - dt);
                 if ((autoMode || questRun) && player.hp <= player.maxHp * 0.4) useHealingPill();
                 Object.keys(player.cd).forEach(function (k) { if (player.cd[k] > 0) player.cd[k] -= dt; });
@@ -5209,14 +5220,7 @@
                     }else if(!state.accepted||state.completed||q.kind==='meet'){
                         const target=currentMap.npcs.find(n=>n.id===(!state.accepted||state.completed?q.npcId:q.targetId));
                         if(target&&Math.abs(target.x-player.x)>47) md=Math.sign(target.x-player.x);
-                        else if(target&&!state.accepted){if(canTake(q)){acceptLocalQuest(q); saveNotice('NPC: '+q.desc+' · Đạo hữu: Ta xin nhận lời.'); }else stopQuestRun('Cần hoàn thành bước trước.');}
-                        else if(target&&state.completed){
-                            if(claimQuest(q.id)){
-                                saveNotice('NPC: Xin nhận thưởng. · Đạo hữu: Đa tạ!');
-                                const next=QUEST_DEFS.find(x=>x.prev===q.id);
-                                if(next){questRun=next;activeQuestId=next.id;}else questRun=q;
-                            }
-                        }else if(target) registerVisit(target.id);
+                        else if(target)beginQuestConversation(q,target,!state.accepted?'accept':state.completed?'reward':'visit');
                     }else{
                         const loot=q.kind==='collect'?drops.find(d=>d.qid===q.id):null;
                         if(loot){if(Math.abs(loot.x-player.x)>18) md=Math.sign(loot.x-player.x);}
