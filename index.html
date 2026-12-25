@@ -5694,6 +5694,65 @@
                 renderPreview();
             };
 
+
+            // Lưu thủ công một hành trình trên trình duyệt hiện tại.
+            const saveKey = 'tu-tien-ngu-hanh:save:v1';
+            const saveStatus = document.createElement('div');
+            saveStatus.setAttribute('role', 'status');
+            saveStatus.style.cssText = 'position:fixed;bottom:16%;left:50%;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;border-radius:8px;padding:8px 12px;pointer-events:none;text-align:center';
+            saveStatus.hidden = true;
+            document.body.append(saveStatus);
+            let saveNoticeTimer;
+            function saveNotice(text) {
+                saveStatus.textContent = text;
+                saveStatus.hidden = false;
+                clearTimeout(saveNoticeTimer);
+                saveNoticeTimer = setTimeout(() => { saveStatus.hidden = true; }, 3200);
+            }
+            const saveButton = document.createElement('button');
+            saveButton.className = 'glass hud-btn';
+            saveButton.textContent = '💾 Lưu';
+            saveButton.setAttribute('aria-label', 'Lưu tiến độ');
+            document.getElementById('btn-sound').after(saveButton);
+            const loadButton = document.createElement('button');
+            loadButton.className = 'btn-start';
+            loadButton.style.marginTop = '8px';
+            loadButton.textContent = 'TIẾP TỤC BẢN ĐÃ LƯU';
+            document.getElementById('btn-start-game').after(loadButton);
+            function readGameSave() {
+                try {
+                    const d = JSON.parse(localStorage.getItem(saveKey));
+                    return d && d.v === 1 && Object.hasOwn(SECTS, d.sect) && MAPS.some(m => m.id === d.map) && Number.isInteger(d.realm) && d.realm >= 0 && d.realm < REALMS.length && [d.exp, d.stones, d.kills, d.mapKills, d.seq].every(n => Number.isFinite(n) && n >= 0) && Array.isArray(d.inventory) && d.equipped && d.quests ? d : null;
+                } catch { return null; }
+            }
+            function refreshLoad() { loadButton.hidden = !readGameSave(); loadButton.style.display = loadButton.hidden ? 'none' : ''; }
+            saveButton.onclick = () => {
+                if (!gameStarted) return;
+                try {
+                    localStorage.setItem(saveKey, JSON.stringify({v:1, sect:currentSect.id, map:currentMap.id, realm:player.realmIdx, exp:player.exp, stones:player.stones, inventory:player.inventory, equipped:player.equipped, quests:questState, active:activeQuestId, kills, mapKills, seq:itemUidSeq}));
+                    refreshLoad();
+                    saveNotice('Đã lưu tiến độ trên trình duyệt này.');
+                } catch { saveNotice('Không lưu được. Trình duyệt có thể đang chặn bộ nhớ.'); }
+            };
+            loadButton.onclick = () => {
+                const d = readGameSave();
+                if (!d) { refreshLoad(); saveNotice('Không tìm thấy bản lưu hợp lệ.'); return; }
+                switchMap(d.map, false);
+                player.realmIdx = d.realm;
+                player.exp = d.exp;
+                player.stones = d.stones;
+                player.inventory = d.inventory;
+                for (const slot of Object.keys(player.equipped)) player.equipped[slot] = d.equipped[slot] || null;
+                for (const q of QUEST_DEFS) if (d.quests[q.id]) Object.assign(questState[q.id], d.quests[q.id]);
+                activeQuestId = QUEST_DEFS.some(q => q.id === d.active) ? d.active : QUEST_DEFS[0].id;
+                kills = d.kills;
+                mapKills = d.mapKills;
+                itemUidSeq = d.seq;
+                enterGame(d.sect);
+                saveNotice('Đã tải tiến độ. Nhân vật trở lại đầu bản đồ.');
+            };
+            refreshLoad();
+
             // Khởi chạy vòng lặp ngay lập tức để vẽ nền sáng + preview
             resize();
             recalcStats(true);
