@@ -594,7 +594,7 @@
         @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
         @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
 #quest-route{display:block;width:100%;background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer}#quest-route[aria-pressed=true]{color:#a7f3d0}#quest-route .quest-tracker-title,#quest-route .quest-tracker-desc{display:block}#hud-avatar-btn{border:0;background:none;padding:0;cursor:pointer;color:inherit}</style>
-<style>.char-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:2;background:#111827;padding:4px 0}.char-tabs button,.modal-body [data-page],.modal-body [data-learn],.modal-body [data-forge],#item-detail button{border:1px solid #546881;border-radius:8px;background:#223348;color:#fff;padding:6px;min-height:38px;font-size:11px}.char-tabs button[aria-pressed=true]{background:#134e4a;border-color:#5eead4}.bag-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bag-grid>button,.bag-grid>span{aspect-ratio:1;min-width:0;border:1px solid #3b5067;background:#182536;border-radius:7px;color:white;padding:3px;font-size:20px}.bag-grid>button[aria-pressed=true]{border-color:#fde68a}.char-skill-icon{width:34px;flex:0 0 34px}.char-skill-icon svg{width:100%;display:block}.slot-box button{min-height:28px}</style><style>.gear-sprite{width:32px;height:32px;vertical-align:middle;margin-right:4px}.bag-grid .gear-sprite{width:100%;height:100%;margin:0;display:block}.slot-box .gear-sprite{display:block;margin:0 auto 3px}.char-tabs button{white-space:nowrap}</style></head>
+<style>.char-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:2;background:#111827;padding:4px 0}.char-tabs button,.modal-body [data-page],.modal-body [data-learn],.modal-body [data-forge],#item-detail button{border:1px solid #546881;border-radius:8px;background:#223348;color:#fff;padding:6px;min-height:38px;font-size:11px}.char-tabs button[aria-pressed=true]{background:#134e4a;border-color:#5eead4}.bag-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bag-grid>button,.bag-grid>span{aspect-ratio:1;min-width:0;border:1px solid #3b5067;background:#182536;border-radius:7px;color:white;padding:3px;font-size:20px}.bag-grid>button[aria-pressed=true]{border-color:#fde68a}.char-skill-icon{width:34px;flex:0 0 34px}.char-skill-icon svg{width:100%;display:block}.slot-box button{min-height:28px}</style><style>.gear-sprite{width:32px;height:32px;vertical-align:middle;margin-right:4px}.bag-grid .gear-sprite{width:100%;height:100%;margin:0;display:block}.slot-box .gear-sprite{display:block;margin:0 auto 3px}.char-tabs button{white-space:nowrap}</style><style>.hud-tuvi{display:flex;justify-content:space-between;gap:5px;align-items:center;padding:2px 4px;border:1px solid #46756d;border-radius:6px;background:#122f35;color:#e4fff6;font-size:10px;line-height:1.25;font-variant-numeric:tabular-nums;min-width:0}.hud-tuvi b{color:#fce39e;white-space:nowrap}.hud-tuvi span{text-align:right;overflow-wrap:anywhere}</style></head>
 <body>
     <canvas id="game-canvas"></canvas>
 
@@ -671,8 +671,9 @@
                 </div>
                 <div class="bar-track sm">
                     <div id="bar-exp" class="bar-fill" style="background:linear-gradient(90deg,#d97706,#fde047);width:0%"></div>
-                    <div id="text-exp" class="bar-text" style="color:#fff;text-shadow:0 1px 3px #0f172a,0 0 3px #0f172a">Tu vi 0</div>
+                    <div id="text-exp" class="bar-text" style="color:#fff;text-shadow:0 1px 3px #0f172a,0 0 3px #0f172a">EXP 0%</div>
                 </div>
+                <div id="hud-tuvi" class="hud-tuvi"><b>Tu vi</b><span id="hud-tuvi-number">0 / 25</span></div>
             </div>
         </div>
 
@@ -5083,7 +5084,8 @@
                 const step=cultivationStep(), lo=cultivationMark(step), hi=cultivationMark(step+1);
                 const expPct=Math.max(0,Math.min(100,(totalCultivation()-lo)/(hi-lo)*100));
                 document.getElementById('bar-exp').style.width = expPct + '%';
-                document.getElementById('text-exp').textContent = 'Tu vi '+totalCultivation().toLocaleString('vi-VN')+' / '+hi.toLocaleString('vi-VN');
+                document.getElementById('text-exp').textContent = 'EXP '+Math.floor(expPct)+'%';
+                document.getElementById('hud-tuvi-number').textContent=totalCultivation().toLocaleString('vi-VN')+' / '+hi.toLocaleString('vi-VN');
                 for(const [sk,idx] of [['shield',1],['nova',2]]){const btn=document.querySelector('[data-skill="'+sk+'"]');if(btn){btn.style.opacity=player.realmIdx<idx?'.52':'';btn.setAttribute('aria-label',player.realmIdx<idx?'Khóa · Mở tại '+REALMS[idx].name:btn.title);}}
                 document.getElementById('btn-breakthrough').classList.toggle('hidden', !(readyToBreak()));
 
