@@ -585,7 +585,15 @@
           #move-controls .touch-btn { width: 44px; height: 44px; }
           #npc-prompt { right: 8px; left: auto; bottom: calc(72px + env(safe-area-inset-bottom)); transform: none; max-width: calc(100% - 164px); min-height: 40px; padding: 4px 8px; font-size: 11px; }
         }
-#btn-auto {position:fixed;right:8px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:23;min-height:42px;padding:6px 10px;max-width:45vw} #btn-auto[aria-pressed="true"]{background:#14532d;border-color:#4ade80} </style>
+#btn-auto {position:fixed;right:8px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:23;min-height:42px;padding:6px 10px;max-width:45vw} #btn-auto[aria-pressed="true"]{background:#14532d;border-color:#4ade80} 
+        #map-intro { position:fixed; z-index:21; left:50%; top:36%; transform:translate(-50%,-50%); width:max-content; max-width:calc(100% - 30px); box-sizing:border-box; padding:12px clamp(15px,5vw,38px) 14px; text-align:center; pointer-events:none; border-block:1px solid #ffe7a1; background:linear-gradient(90deg,transparent,rgba(3,42,36,.91) 18%,rgba(3,42,36,.91) 82%,transparent); filter:drop-shadow(0 5px 15px #062b29); }
+        #map-intro small { display:block; color:#a7f3d0; font:700 10px Georgia,serif; letter-spacing:.32em; }
+        #map-intro-name { display:block; margin:5px 0 2px; color:#fff0a6; font:700 clamp(25px,7vw,52px)/1.12 Georgia,'Times New Roman',serif; text-shadow:0 2px #563218,0 0 14px #ffd66c88; }
+        #map-intro::after { content:'◆ ━ ◇ ━ ◆'; color:#bff3d5; font-size:10px; letter-spacing:4px; }
+        #map-intro:not(.hidden) { animation:map-reveal 2.6s ease both; }
+        @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
+        @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
+</style>
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -640,6 +648,7 @@
     </div>
 
     <!-- HUD Trái -->
+    <div id="map-intro" class="hidden" role="status"><small>✦ TIÊN VỰC ✦</small><strong id="map-intro-name"></strong></div>
     <div id="hud-top">
     <div id="hud-left" class="hidden">
         <div class="glass player-card">
@@ -4125,12 +4134,50 @@
                 }
             }
 
+            const thanhVanLandscape = new Image();
+            thanhVanLandscape.src = './photo-96931f87.jpg';
+            function drawThanhVanLandscape() {
+                const img = thanhVanLandscape;
+                if (!img.naturalWidth || !img.naturalHeight) return false;
+                ctx.save();
+                ctx.beginPath(); ctx.rect(0,0,W,GROUND_Y + 1); ctx.clip();
+                const scale = Math.max((W+24)/img.naturalWidth,(GROUND_Y+12)/img.naturalHeight);
+                const iw = img.naturalWidth*scale, ih = img.naturalHeight*scale;
+                const travel = Math.max(0, Math.min(1, cameraX / Math.max(1,currentMap.width-W)));
+                ctx.drawImage(img, -(iw-W)*(.42+.16*travel), -(ih-GROUND_Y)*.43, iw, ih);
+                const mistY = GROUND_Y*.83;
+                const haze = ctx.createLinearGradient(0,mistY,0,GROUND_Y);
+                haze.addColorStop(0,'rgba(213,248,255,0)');
+                haze.addColorStop(.65,'rgba(213,248,255,.33)');
+                haze.addColorStop(1,'rgba(9,48,66,.30)');
+                ctx.fillStyle=haze; ctx.fillRect(0,mistY,W,GROUND_Y-mistY+1);
+                for (let k=0;k<3;k++) {
+                    const x=((worldTime*(11+k*3)+k*280)%(W+430))-215;
+                    const y=GROUND_Y*(.68+k*.095);
+                    ctx.save(); ctx.translate(x,y); ctx.scale(2.8,.35);
+                    const fog=ctx.createRadialGradient(0,0,0,0,0,76);
+                    fog.addColorStop(0,'rgba(234,251,255,.25)'); fog.addColorStop(1,'rgba(234,251,255,0)');
+                    ctx.fillStyle=fog; ctx.fillRect(-76,-76,152,152); ctx.restore();
+                }
+                ctx.restore(); return true;
+            }
+            const mapIntro = document.getElementById('map-intro');
+            let mapIntroTimer;
+            function showMapIntro() {
+                clearTimeout(mapIntroTimer);
+                mapIntro.classList.add('hidden');
+                document.getElementById('map-intro-name').textContent = currentMap.name;
+                void mapIntro.offsetWidth;
+                mapIntro.classList.remove('hidden');
+                mapIntroTimer = setTimeout(() => mapIntro.classList.add('hidden'),2600);
+            }
             function drawMap() {
                 const m = currentMap;
                 const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
                 sky.addColorStop(0, m.skyTop); sky.addColorStop(0.55, m.skyMid); sky.addColorStop(1, m.skyBot);
                 ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
+                if (!(m.id === 'thanhvan' && drawThanhVanLandscape())) {
                 // Mặt trời / Trăng máu + Hào quang đa lớp + Tia nắng chéo (god-rays)
                 const sunX = W * 0.78 - cameraX * 0.02, sunY = H * 0.18;
                 ctx.save();
@@ -4190,6 +4237,8 @@
                 // Đảo nổi tiên hiệp trên bầu trời
                 drawFloatingIsland(W * 0.22 - cameraX * 0.14, H * 0.24, 135, 58, true, m.id);
                 drawFloatingIsland(W * 0.68 - cameraX * 0.18, H * 0.20, 105, 44, false, m.id);
+
+                }
 
                 // Các tầng đất đá trên cao có thể nhảy lên đứng
                 const plats = mapPlatforms[m.id] || [];
@@ -5551,6 +5600,7 @@
                 player.buffType = currentSect.id;
                 recalcStats(true);
                 gameStarted = true;
+                showMapIntro();
                 document.getElementById('start-screen').classList.add('hidden');
                 document.getElementById('hud-left').classList.remove('hidden');
                 document.getElementById('hud-right').classList.remove('hidden');
@@ -5609,7 +5659,7 @@
                 player.x = fromLeft ? currentMap.width - 140 : 140;
                 player.y = GROUND_Y;
                 cameraX = Math.max(0, Math.min(Math.max(0, currentMap.width - W), player.x - W * 0.4));
-                bannerText = { text: '🗺️ ' + currentMap.name.toUpperCase(), color: '#7dd3fc', life: 1.8 };
+                if (gameStarted) showMapIntro();
                 if (next.id === 'thanhvan' && !fromLeft) {
                     spawnEnemy(false, 'wolf', 600);
                     spawnEnemy(false, 'wolf', 780);
@@ -5754,6 +5804,7 @@
             document.getElementById('npc-prompt').onclick = handleInteract;
             document.getElementById('btn-switch-sect').onclick = function () {
                 gameStarted = false;
+                mapIntro.classList.add('hidden');
                 document.getElementById('start-screen').classList.remove('hidden');
                 document.getElementById('hud-left').classList.add('hidden');
                 document.getElementById('hud-right').classList.add('hidden');
