@@ -1470,7 +1470,7 @@
                 runCycle: 0, attackAnim: 0, dashAnim: 0, hurtFlash: 0,
                 comboStep: 0, comboTimer: 0, beamChargeTimer: 0,
                 shieldTimer: 0, buffTimer: 0, buffType: 'sword',
-                realmIdx: 0, realmTier: 1, exp: 0, stones: 100,
+                realmIdx: 0, realmTier: 1, exp: 0, potential:0, skillRanks:{}, stones: 100,
                 hp: 240, maxHp: 240, mp: 120, maxMp: 120,
                 atk: 32, def: 10, crit: 0.18,
                 cd: { attack: 0, blast: 0, dash: 0, beam: 0, shield: 0, nova: 0, buff: 0 },
@@ -1518,13 +1518,27 @@
                 for(let n=cultivationMarks.length-1;n<step;n++){
                     const r=Math.min(REALMS.length-1,Math.floor(n/tiersPerRealm));
                     const tier=n-r*tiersPerRealm;
-                    const gap=Math.ceil(25*1.85**r*1.35**Math.min(tier,2)*1.18**Math.max(0,tier-2));
+                    const gap=Math.ceil(25*1.85**r*2**Math.max(0,r-1)*1.35**Math.min(tier,2)*1.18**Math.max(0,tier-2));
                     const next=cultivationMarks[n]+gap;if(!Number.isFinite(next))return Infinity;cultivationMarks.push(next);
                 }
                 return cultivationMarks[step];
             }
             function cultivationStep(){return player.realmIdx*tiersPerRealm+player.realmTier-1;}
-            function readyToBreak(){return player.exp>=cultivationMark(cultivationStep()+1);}
+            const activeSkillKeys=['attack','blast','dash','beam','shield','nova'];
+            function gearCultivation(){return Object.values(player.equipped).reduce((sum,item)=>sum+(item?Math.round(2*(item.atk||0)+2*(item.def||0)+((item.hp||0)+(item.mp||0))/8):0),0);}
+            function totalCultivation(){return player.exp+gearCultivation();}
+            function cultivationReward(base){return Math.round(base*(lapReward()+.025*Math.max(0,mapLap-10)));}
+            function awardCultivation(amount){player.exp+=amount;player.potential+=amount;}
+            function skillRank(k){return player.skillRanks[k]||0;}
+            function skillCost(k){return Math.ceil(40*1.55**skillRank(k));}
+            function skillCd(k){return player.maxCd[k]*(1-.035*skillRank(k));}
+            function trainSkill(k){
+                if(!activeSkillKeys.includes(k)||skillRank(k)>=8)return false;
+                if((k==='shield'&&!needRealm(1))||(k==='nova'&&!needRealm(2)))return false;
+                const cost=skillCost(k);if(player.potential<cost){saveNotice('Không đủ điểm tiềm năng.');return false;}
+                player.potential-=cost;player.skillRanks[k]=skillRank(k)+1;updateHUD();return true;
+            }
+            function readyToBreak(){return totalCultivation()>=cultivationMark(cultivationStep()+1);}
             function realmLabel(){return REALMS[player.realmIdx].name+' · Tầng '+player.realmTier;}
             function realmStat(key){const a=REALMS[player.realmIdx][key],b=REALMS[player.realmIdx+1]?.[key];return b===undefined?a*(1+.11*Math.log2(player.realmTier)):a+(b-a)*(player.realmTier-1)/tiersPerRealm;}
             function needRealm(idx){if(player.realmIdx>=idx)return true;saveNotice('Mở tại '+REALMS[idx].name+'.');return false;}
@@ -2523,7 +2537,7 @@
                     hp: Math.round(def.hp*(1+Math.min(mapLap,10)*.12)), maxHp: Math.round(def.hp*(1+Math.min(mapLap,10)*.12)),
                     atk: Math.round(def.atk*(1+Math.min(mapLap,10)*.06)), spd: def.spd,
                     color: def.color, accent: def.accent,
-                    exp: Math.round(def.exp*lapReward()), stones: Math.round(def.stones*lapReward()),
+                    exp: cultivationReward(def.exp), stones: Math.round(def.stones*lapReward()),
                     facing: -1, anim: Math.random() * 6,
                     hurtFlash: 0, atkCd: 0.8,
                     isBoss: !!isBoss, elite:!!def.elite,
@@ -2557,7 +2571,7 @@
                 if (en.hp <= 0) {
                     kills += 1;
                     mapKills += 1;
-                    player.exp += en.exp;
+                    awardCultivation(en.exp);
                     addFloat(en.x, en.y - en.h - 24, '+' + en.exp + ' Tu vi', '#4ade80', 14);
                     spawnShockwave(en.x, en.y - en.h * 0.45, en.isBoss ? 185 : 68, en.accent, en.isBoss ? 6 : 3.5, false);
                     spawnParticles(en.x, en.y - en.h * 0.5, en.accent, en.isBoss ? 34 : 14, en.isBoss ? 310 : 220, en.isBoss ? 5 : 3.5, 160, { shape: 'spark' });
@@ -2599,7 +2613,7 @@
             function doAttack() {
                 if (!gameStarted || player.cd.attack > 0 || player.beamChargeTimer > 0) return;
                 player.charging = false;
-                player.cd.attack = player.maxCd.attack;
+                player.cd.attack = skillCd('attack');
                 player.attackAnim = 0.22;
                 player.comboStep = player.comboTimer > 0 ? (player.comboStep % 3) + 1 : 1;
                 player.comboTimer = 0.85;
@@ -2688,7 +2702,7 @@
                 if (!gameStarted || player.cd.blast > 0 || player.mp < 18 || player.beamChargeTimer > 0) return;
                 player.charging = false;
                 player.mp -= 18;
-                player.cd.blast = player.maxCd.blast;
+                player.cd.blast = skillCd('blast');
                 player.attackAnim = 0.28;
                 const ang = getAimAngle();
                 player.facing = Math.cos(ang) >= 0 ? 1 : -1;
@@ -2745,7 +2759,7 @@
             function doDash() {
                 if (!gameStarted || player.cd.dash > 0) return;
                 player.charging = false;
-                player.cd.dash = player.maxCd.dash;
+                player.cd.dash = skillCd('dash');
                 player.dashAnim = 0.24;
                 playSfx('dash');
 
@@ -2817,7 +2831,7 @@
                 if (!gameStarted || player.cd.beam > 0 || player.mp < 35 || player.beamChargeTimer > 0) return;
                 player.charging = false;
                 player.mp -= 35;
-                player.cd.beam = player.maxCd.beam;
+                player.cd.beam = skillCd('beam');
                 player.beamChargeTimer = 0.34;
                 skyDimAlpha = 0.62;
                 playSfx('thunder');
@@ -2947,7 +2961,7 @@
                 if(!needRealm(1))return;
                 if (!gameStarted || player.cd.shield > 0 || player.mp < 20) return;
                 player.mp -= 20;
-                player.cd.shield = player.maxCd.shield;
+                player.cd.shield = skillCd('shield');
                 player.shieldTimer = 5.0;
                 playSfx('pickup');
 
@@ -2995,7 +3009,7 @@
                 if(!needRealm(2))return;
                 if (!gameStarted || player.cd.nova > 0 || player.mp < 24) return;
                 player.mp -= 24;
-                player.cd.nova = player.maxCd.nova;
+                player.cd.nova = skillCd('nova');
                 playSfx('thunder');
                 addShake(9, 0.28);
 
@@ -4654,10 +4668,12 @@
                 html += '</div>';
                 const pills = player.inventory.filter(it => it.consumable === 'healing-pill').length;
                 if (pills) html += '<div class="item-card"><strong>💊 Hồi Huyết Đan ×' + pills + '</strong><button class="btn-mini btn-equip" id="use-healing-pill">Dùng</button></div>';
-                showModal('🎒 Túi Đồ & Trang Bị', '<div class="item-card"><b>Nội tại môn phái</b><span>'+innateFocus[currentSect.id][0]+' · Công +'+Math.round(focusRate()*100)+'%</span><span>Tụ Khí · hồi 9 linh lực/giây (cơ bản 6 + nội tại 3)</span><small>Công: '+player.atk+' · Thủ: '+player.def+' · Máu: '+player.maxHp+' · Linh lực: '+player.maxMp+'</small><small>'+realmLabel()+' · '+realmUnlocks[player.realmIdx]+'</small></div>'+html);
+                const skillPanel='<div class="item-card"><b>Tu luyện kỹ năng · '+player.potential.toLocaleString('vi-VN')+' tiềm năng</b><small>Tu vi tu luyện: '+player.exp.toLocaleString('vi-VN')+' · Từ trang bị: +'+gearCultivation()+'</small>'+activeSkillKeys.map(k=>{const rank=skillRank(k), gate=k==='shield'?1:k==='nova'?2:0;return '<div class="list-card"><span>'+SECT_SKILLS[currentSect.id][k].name+' · '+rank+'/8<br><small>Hồi chiêu −'+(rank*3.5)+'%</small></span>'+(player.realmIdx<gate?'<small>Mở tại '+REALMS[gate].name+'</small>':rank===8?'<small>Đã tối đa</small>':'<button class="btn-mini btn-equip" data-train="'+k+'">Học · '+skillCost(k)+'</button>')+'</div>';}).join('')+'</div>';
+                showModal('🎒 Túi Đồ & Trang Bị', skillPanel + '<div class="item-card"><b>Nội tại môn phái</b><span>'+innateFocus[currentSect.id][0]+' · Công +'+Math.round(focusRate()*100)+'%</span><span>Tụ Khí · hồi 9 linh lực/giây (cơ bản 6 + nội tại 3)</span><small>Công: '+player.atk+' · Thủ: '+player.def+' · Máu: '+player.maxHp+' · Linh lực: '+player.maxMp+'</small><small>'+realmLabel()+' · '+realmUnlocks[player.realmIdx]+'</small></div>'+html);
                 const pillButton = document.getElementById('use-healing-pill');
                 if (pillButton) pillButton.onclick = () => { if (useHealingPill()) openBagModal(); else saveNotice('Máu đang đầy hoặc đan chưa hồi.'); };
 
+                document.querySelectorAll('[data-train]').forEach(b=>b.onclick=()=>{if(trainSkill(b.dataset.train))openBagModal();});
                 document.querySelectorAll('[data-eq]').forEach(function (btn) {
                     btn.onclick = function () {
                         const idx = Number(btn.getAttribute('data-eq'));
@@ -4720,7 +4736,7 @@
                 const q=QUEST_DEFS.find(x=>x.id===qId),s=questState[qId];
                 if(!q||!s?.completed||s.claimed) return false;
                 if(!nearQuestGiver(q)){saveNotice('Về gặp NPC giao nhiệm vụ để nhận thưởng.');return false;}
-                s.claimed=true;player.exp+=Math.round(q.rewardExp*lapReward());player.stones+=Math.round(q.rewardStones*lapReward());playSfx('pickup');
+                s.claimed=true;awardCultivation(cultivationReward(q.rewardExp));player.stones+=Math.round(q.rewardStones*lapReward());playSfx('pickup');
                 const next=QUEST_DEFS.find(x=>x.prev===q.id);if(next) activeQuestId=next.id;
                 saveNotice(next?.mapId===q.mapId?'Đã nhận thưởng. Mở nhiệm vụ tiếp theo.':mainRouteText());
                 updateHUD();return true;
@@ -4730,7 +4746,7 @@
                 const local=QUEST_DEFS.filter(q=>q.mapId===currentMap.id);
                 let html=npc?.dialogue?'<p style="color:#e2e8f0">'+npc.dialogue+'</p>':'';
                 if(npc?.role==='scout'||mainGate()!==0) html+='<p style="color:#fde68a">Chính tuyến · '+mainRouteText()+'</p>';
-                for(const q of local){const s=questState[q.id],reward=Math.round(q.rewardExp*lapReward())+' Tu vi · '+Math.round(q.rewardStones*lapReward())+' linh thạch';
+                for(const q of local){const s=questState[q.id],reward=cultivationReward(q.rewardExp)+' Tu vi · '+Math.round(q.rewardStones*lapReward())+' linh thạch';
                     let control=s.claimed?'Đã nhận thưởng':!canTake(q)?'Khóa · hoàn tất bước chính tuyến trước':s.completed?(nearQuestGiver(q)?'<button class="btn-mini btn-equip" data-claim="'+q.id+'">Nhận thưởng</button>':'Về NPC giao nhiệm vụ'):s.accepted?'Đang làm':nearQuestGiver(q)?'<button class="btn-mini btn-equip" data-accept="'+q.id+'">Nhận</button>':'Gặp NPC giao nhiệm vụ';
                     html+='<div class="list-card"><div><b>'+q.title+' ('+s.progress+'/'+q.need+')</b><br><small>'+q.desc+'<br>'+reward+'</small></div><span>'+control+'</span></div>';
                 }
@@ -5033,9 +5049,9 @@
                 document.getElementById('bar-mp').style.width = Math.max(0, (player.mp / player.maxMp) * 100) + '%';
                 document.getElementById('text-mp').textContent = Math.ceil(player.mp) + '/' + player.maxMp;
                 const step=cultivationStep(), lo=cultivationMark(step), hi=cultivationMark(step+1);
-                const expPct=Math.max(0,Math.min(100,(player.exp-lo)/(hi-lo)*100));
+                const expPct=Math.max(0,Math.min(100,(totalCultivation()-lo)/(hi-lo)*100));
                 document.getElementById('bar-exp').style.width = expPct + '%';
-                document.getElementById('text-exp').textContent = player.exp.toLocaleString('vi-VN')+' / '+hi.toLocaleString('vi-VN');
+                document.getElementById('text-exp').textContent = totalCultivation().toLocaleString('vi-VN')+' / '+hi.toLocaleString('vi-VN');
                 for(const [sk,idx] of [['shield',1],['nova',2]]){const btn=document.querySelector('[data-skill="'+sk+'"]');if(btn){btn.style.opacity=player.realmIdx<idx?'.52':'';btn.setAttribute('aria-label',player.realmIdx<idx?'Khóa · Mở tại '+REALMS[idx].name:btn.title);}}
                 document.getElementById('btn-breakthrough').classList.toggle('hidden', !(readyToBreak()));
 
@@ -6074,7 +6090,7 @@
 
 
             // Lưu thủ công một hành trình trên trình duyệt hiện tại.
-            const saveKey = 'tu-tien-ngu-hanh:save:v4';
+            const saveKey = 'tu-tien-ngu-hanh:save:v5';
             const saveStatus = document.createElement('div');
             saveStatus.setAttribute('role', 'status');
             saveStatus.style.cssText = 'position:fixed;bottom:16%;left:50%;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;border-radius:8px;padding:8px 12px;pointer-events:none;text-align:center';
@@ -6100,14 +6116,14 @@
             function readGameSave() {
                 try {
                     const d = JSON.parse(localStorage.getItem(saveKey));
-                    return d && d.v === 4 && Number.isSafeInteger(d.tier) && d.tier >= 1 && (d.realm===REALMS.length-1 || d.tier<=tiersPerRealm) && Object.hasOwn(SECTS, d.sect) && MAPS.some(m => m.id === d.map) && Number.isInteger(d.realm) && d.realm >= 0 && d.realm < REALMS.length && [d.exp, d.stones, d.kills, d.mapKills, d.seq].every(n => Number.isFinite(n) && n >= 0) && Array.isArray(d.inventory) && d.equipped && d.quests ? d : null;
+                    return d && d.v === 5 && Number.isFinite(d.potential) && d.potential >= 0 && d.skillRanks && Object.values(d.skillRanks).every(v=>Number.isInteger(v)&&v>=0&&v<=8) && Number.isSafeInteger(d.tier) && d.tier >= 1 && (d.realm===REALMS.length-1 || d.tier<=tiersPerRealm) && Object.hasOwn(SECTS, d.sect) && MAPS.some(m => m.id === d.map) && Number.isInteger(d.realm) && d.realm >= 0 && d.realm < REALMS.length && [d.exp, d.stones, d.kills, d.mapKills, d.seq].every(n => Number.isFinite(n) && n >= 0) && Array.isArray(d.inventory) && d.equipped && d.quests ? d : null;
                 } catch { return null; }
             }
             function refreshLoad() { loadButton.hidden = !readGameSave(); loadButton.style.display = loadButton.hidden ? 'none' : ''; }
             saveButton.onclick = () => {
                 if (!gameStarted) return;
                 try {
-                    localStorage.setItem(saveKey, JSON.stringify({v:4, tier:player.realmTier, lap:mapLap, sect:currentSect.id, map:currentMap.id, realm:player.realmIdx, exp:player.exp, stones:player.stones, inventory:player.inventory, equipped:player.equipped, quests:questState, active:activeQuestId, kills, mapKills, seq:itemUidSeq}));
+                    localStorage.setItem(saveKey, JSON.stringify({v:5, potential:player.potential, skillRanks:player.skillRanks, tier:player.realmTier, lap:mapLap, sect:currentSect.id, map:currentMap.id, realm:player.realmIdx, exp:player.exp, stones:player.stones, inventory:player.inventory, equipped:player.equipped, quests:questState, active:activeQuestId, kills, mapKills, seq:itemUidSeq}));
                     refreshLoad();
                     saveNotice('Đã lưu tiến độ trên trình duyệt này.');
                 } catch { saveNotice('Không lưu được. Trình duyệt có thể đang chặn bộ nhớ.'); }
@@ -6120,7 +6136,7 @@
                 mapLap = Number.isSafeInteger(d.lap)&&d.lap>=0 ? d.lap : 0;
                 switchMap(d.map, false);
                 player.realmIdx = d.realm;player.realmTier=d.tier;
-                player.exp = d.exp;
+                player.exp = d.exp;player.potential=d.potential;player.skillRanks={...d.skillRanks};
                 player.stones = d.stones;
                 player.inventory = d.inventory;
                 for (const slot of Object.keys(player.equipped)) player.equipped[slot] = d.equipped[slot] || null;
