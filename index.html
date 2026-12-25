@@ -1045,12 +1045,19 @@
                 ['Mộc Linh Thạch Ma','Mộc Vụ U Linh','Cổ Mộc Thạch Vệ','Mộc Vụ Linh Tủy','Rễ cổ thụ thức tỉnh trong sương. Linh tủy có thể làm dịu chúng.'],
                 ['Hàn Nguyệt U Linh','Nguyệt Ảnh Thạch Ma','Hàn Nguyệt Cấm Vệ','Hàn Nguyệt Ấn','Trăng lạnh đã đứng bóng. Hạ trấn thủ để khép lại vòng hành trình.']
             ];
+            const regionalGear = [
+                {merchant:'Thương Nhân Linh Bảo', set:'Thanh Vân', pieces:['Trúc Kiếm','Vân Y','Bích Hộ Uyển','Đạp Vân Ngoa','Thanh Ngọc Bội']},
+                {merchant:'Thương Nhân Xích Luyện', set:'Xích Luyện', pieces:['Viêm Kiếm','Hỏa Bào','Diễm Hộ Uyển','Đạp Hỏa Ngoa','Xích Tinh Bội']},
+                {merchant:'Thương Nhân Hàn Nguyệt', set:'Hàn Nguyệt', pieces:['Nguyệt Kiếm','Sương Y','Hàn Hộ Uyển','Đạp Vụ Ngoa','Nguyệt Linh Bội']}
+            ];
             QUEST_DEFS.length=0;
             MAPS.forEach((m,i)=>{
                 const [normal,wild,elite,material,dialogue]=localNames[i], guard=m.npcs.find(n=>n.role==='quest');
                 const a=m.mobs[0],b=m.mobs[1];
                 m.npcs.push({id:'watch_'+m.id,name:'Tuần Sứ '+m.name,role:'scout',x:Math.round(m.width*.32),robe:'#0f766e',beard:false,dialogue});
                 guard.dialogue=dialogue;
+                m.gearRegion=Math.floor(i/3);
+                if(i===3||i===6) m.npcs.push({id:'merchant_'+m.id,name:regionalGear[m.gearRegion].merchant,role:'shop',x:460,robe:i===3?'#be123c':'#4338ca',beard:false});
                 m.mobs=[{...a,name:normal},{...b,name:wild},{...a,id:'elite_'+m.id,name:elite,type:'ground',hp:Math.round(a.hp*1.42),atk:Math.round(a.atk*1.27),spd:Math.round(a.spd*.90),w:a.w+7,h:a.h+6,exp:Math.round(a.exp*1.6),stones:Math.round(a.stones*1.55),accent:'#fbbf24',elite:true}];
                 m.hasBoss=(i+1)%3===0;
                 const common={mapId:m.id,npcId:guard.id};
@@ -1534,8 +1541,8 @@
                 }
             }
 
-            function createItem(forceRarityIdx) {
-                const sl = EQUIP_SLOTS[Math.floor(Math.random() * EQUIP_SLOTS.length)];
+            function createItem(forceRarityIdx, slotIndex, regional=false) {
+                const sl = EQUIP_SLOTS[slotIndex ?? Math.floor(Math.random() * EQUIP_SLOTS.length)];
                 let rIdx = forceRarityIdx;
                 if (rIdx === undefined || rIdx === null) {
                     const roll = Math.random();
@@ -1554,7 +1561,9 @@
                     name = SECT_ROBE_NAMES[currentSect.id][rIdx];
                 }
 
-                const it = { uid: itemUidSeq++, slot: sl.key, rarityIdx: rIdx, name: name, atk: 0, def: 0, hp: 0, mp: 0 };
+                const region=regional ? currentMap.gearRegion : null;
+                if(region!=null){const kit=regionalGear[region]; name=(rIdx===3?"Trấn Vực · ":rIdx===2?"Tinh Luyện · ":"")+kit.set+" "+kit.pieces[EQUIP_SLOTS.indexOf(sl)];}
+                const it = { region, uid: itemUidSeq++, slot: sl.key, rarityIdx: rIdx, name: name, atk: 0, def: 0, hp: 0, mp: 0 };
                 if (sl.key === 'weapon') {
                     it.atk = Math.round((8 + Math.random() * 5) * scale);
                     it.mp = Math.round(6 * scale);
@@ -1572,6 +1581,9 @@
                     it.mp = Math.round((16 + Math.random() * 10) * scale);
                     it.hp = Math.round(18 * scale);
                 }
+                if(region===0) it.hp+=Math.round(8*scale);
+                if(region===1) it.atk+=Math.round(2*scale);
+                if(region===2) {it.def+=Math.round(2*scale);it.mp+=Math.round(4*scale);}
                 return it;
             }
 
@@ -2542,7 +2554,7 @@
 
                     respawnAt.set(en.id,worldTime+(en.isBoss?18:en.elite?7:4));
                     drops.push({type:'stone',x:en.x,y:en.y-18,vy:-90,life:20,val:en.stones});
-                    if(Math.random()<(en.isBoss?1:en.elite?.35:.12)) drops.push({type:'item',x:en.x+12,y:en.y-24,vy:-105,life:24,item:createItem(en.isBoss?2:en.elite?1:0)});
+                    if(Math.random()<(en.isBoss?1:en.elite?.35:.12)) drops.push({type:'item',x:en.x+12,y:en.y-24,vy:-105,life:24,item:createItem(en.isBoss?(Math.random()<.20?3:2):en.elite?1:0,undefined,true)});
                     const gather=QUEST_DEFS.find(q=>q.mapId===currentMap.id&&q.kind==='collect'&&q.targetId===en.id&&questState[q.id].accepted&&!questState[q.id].completed);
                     if(gather&&Math.random()<(en.isBoss?1:.75)) drops.push({type:'quest',qid:gather.id,x:en.x-12,y:en.y-22,vy:-90,life:35});
                     for(const q of QUEST_DEFS) if(q.kind==='kill'&&q.mapId===currentMap.id&&q.targetId===en.id) advanceLocalQuest(q);
@@ -4434,22 +4446,22 @@
                 return true;
             }
             function openShopModal() {
-                const items = [0, 1, 2, 3].map(function (rIdx) {
-                    return createItem(rIdx);
-                });
+                const region=currentMap.gearRegion;
+                const items=EQUIP_SLOTS.map((_,idx)=>createItem(1,idx,true));
+                const price=60+region*20;
                 let html = '<div class="inv-grid">';
                 items.forEach(function (it, idx) {
                     const rInfo = RARITIES[it.rarityIdx];
-                    const cost = rInfo.price;
+                    const cost = price;
                     html += '<div class="item-card ' + rInfo.cls + '">' +
                         '<div style="font-weight:900">' + it.name + '</div>' +
-                        '<div style="font-size:10px;color:#cbd5e1">' + rInfo.name + ' • Công +' + it.atk + ' Thủ +' + it.def + '</div>' +
+                        '<div style="font-size:10px;color:#cbd5e1">' + rInfo.name + ' • Công +' + it.atk + ' Thủ +' + it.def + ' • Máu +' + it.hp + ' • Linh lực +' + it.mp + '</div>' +
                         '<div class="item-actions"><button class="btn-mini btn-equip" data-buy="' + idx + '">Mua ' + cost + '💎</button></div>' +
                         '</div>';
                 });
                 html += '</div>';
                 html += '<div class="item-card"><strong>💊 Hồi Huyết Đan</strong><div>Hồi 35% máu tối đa</div><button class="btn-mini btn-equip" id="buy-healing-pill">Mua ' + pillPrice + '💎</button></div>';
-                showModal('🏮 Cửa Hàng Linh Bảo', html);
+                showModal('🏮 '+regionalGear[region].merchant, html);
                 document.getElementById('buy-healing-pill').onclick = () => {
                     if (player.stones < pillPrice) { saveNotice('Không đủ linh thạch.'); return; }
                     player.stones -= pillPrice;
@@ -4460,7 +4472,7 @@
                 document.querySelectorAll('[data-buy]').forEach(function (btn) {
                     btn.onclick = function () {
                         const it = items[Number(btn.getAttribute('data-buy'))];
-                        const cost = RARITIES[it.rarityIdx].price;
+                        const cost = price;
                         if (player.stones < cost) {
                             addFloat(player.x, player.y - 80, 'Không đủ Linh Thạch!', '#fb7185', 14);
                             return;
