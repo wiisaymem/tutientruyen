@@ -594,7 +594,7 @@
         @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
         @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
 #quest-route{display:block;width:100%;background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer}#quest-route[aria-pressed=true]{color:#a7f3d0}#quest-route .quest-tracker-title,#quest-route .quest-tracker-desc{display:block}#hud-avatar-btn{border:0;background:none;padding:0;cursor:pointer;color:inherit}</style>
-</head>
+<style>.char-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:2;background:#111827;padding:4px 0}.char-tabs button,.modal-body [data-page],.modal-body [data-learn],.modal-body [data-forge],#item-detail button{border:1px solid #546881;border-radius:8px;background:#223348;color:#fff;padding:6px;min-height:38px;font-size:11px}.char-tabs button[aria-pressed=true]{background:#134e4a;border-color:#5eead4}.bag-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bag-grid>button,.bag-grid>span{aspect-ratio:1;min-width:0;border:1px solid #3b5067;background:#182536;border-radius:7px;color:white;padding:3px;font-size:20px}.bag-grid>button[aria-pressed=true]{border-color:#fde68a}.char-skill-icon{width:34px;flex:0 0 34px}.char-skill-icon svg{width:100%;display:block}.slot-box button{min-height:28px}</style><style>.gear-sprite{width:32px;height:32px;vertical-align:middle;margin-right:4px}.bag-grid .gear-sprite{width:100%;height:100%;margin:0;display:block}.slot-box .gear-sprite{display:block;margin:0 auto 3px}.char-tabs button{white-space:nowrap}</style></head>
 <body>
     <canvas id="game-canvas"></canvas>
 
@@ -653,7 +653,7 @@
     <div id="hud-left" class="hidden">
         <div class="glass player-card">
             <div class="avatar-wrap">
-                <canvas id="avatar-canvas" width="52" height="52"></canvas>
+                <button id="hud-avatar-btn" aria-label="Mở bảng nhân vật"><canvas id="avatar-canvas" width="52" height="52"></canvas></button>
                 <div class="realm-badge" id="hud-realm">Phàm Nhân</div>
             </div>
             <div class="bars-col">
@@ -1607,7 +1607,7 @@
 
                 const region=regional ? currentMap.gearRegion : null;
                 if(region!=null){const kit=regionalGear[region]; name=(rIdx===3?"Trấn Vực · ":rIdx===2?"Tinh Luyện · ":"")+kit.set+" "+kit.pieces[EQUIP_SLOTS.indexOf(sl)];}
-                const it = { region, uid: itemUidSeq++, slot: sl.key, rarityIdx: rIdx, name: name, atk: 0, def: 0, hp: 0, mp: 0 };
+                const it = { region, sect:currentSect.id, uid: itemUidSeq++, slot: sl.key, rarityIdx: rIdx, name: name, atk: 0, def: 0, hp: 0, mp: 0 };
                 if (sl.key === 'weapon') {
                     it.atk = Math.round((8 + Math.random() * 5) * scale);
                     it.mp = Math.round(6 * scale);
@@ -4636,14 +4636,14 @@
                     const rInfo = RARITIES[it.rarityIdx];
                     const cost = price;
                     html += '<div class="item-card ' + rInfo.cls + '">' +
-                        '<div style="font-weight:900">' + it.name + '</div>' +
+                        '<div style="font-weight:900">' + stuffIcon(it) + it.name + '</div>' +
                         '<div style="font-size:10px;color:#cbd5e1">' + rInfo.name + ' • Công +' + it.atk + ' Thủ +' + it.def + ' • Máu +' + it.hp + ' • Linh lực +' + it.mp + '</div>' +
                         '<div class="item-actions"><button class="btn-mini btn-equip" data-buy="' + idx + '">Mua ' + cost + '💎</button></div>' +
                         '</div>';
                 });
                 html += '</div>';
                 html += '<div class="item-card"><strong>💊 Hồi Huyết Đan</strong><div>Hồi 35% máu tối đa</div><button class="btn-mini btn-equip" id="buy-healing-pill">Mua ' + pillPrice + '💎</button></div>';
-                showModal('🏮 '+regionalGear[region].merchant, html);
+                showModal('🏮 '+regionalGear[region].merchant, html);mountGearIcons();
                 document.getElementById('buy-healing-pill').onclick = () => {
                     if (player.stones < pillPrice) { saveNotice('Không đủ linh thạch.'); return; }
                     player.stones -= pillPrice;
@@ -4668,80 +4668,77 @@
                 });
             }
 
-            function openBagModal() {
-                let html = '<div class="equip-grid">';
-                EQUIP_SLOTS.forEach(function (sl) {
-                    const eq = player.equipped[sl.key];
-                    const rInfo = eq ? RARITIES[eq.rarityIdx] : null;
-                    html += '<div class="slot-box ' + (rInfo ? rInfo.cls : '') + '">' +
-                        '<div>' + sl.icon + ' ' + sl.label + '</div>' +
-                        '<div style="font-weight:800;margin-top:3px">' + (eq ? eq.name : 'Trống') + '</div>' +
-                        (eq ? '<button class="btn-mini btn-unequip" style="margin-top:4px;width:100%" data-unequip="' + sl.key + '">Tháo</button>' : '') +
-                        '</div>';
-                });
-                html += '</div><div class="inv-grid">';
-                if (player.inventory.length === 0) {
-                    html += '<div style="color:#94a3b8;font-size:12px">Túi đồ trống. Hãy đi đánh quái hoặc mua ở Cửa Hàng.</div>';
-                } else {
-                    player.inventory.forEach(function (it, idx) {
-                        if (it.consumable === 'healing-pill') return;
-                        const rInfo = RARITIES[it.rarityIdx];
-                        html += '<div class="item-card ' + rInfo.cls + '">' +
-                            '<div style="font-weight:900">' + it.name + '</div>' +
-                            '<div style="font-size:10px;color:#cbd5e1">Công +' + it.atk + ' Thủ +' + it.def + ' HP +' + it.hp + '</div>' +
-                            '<div class="item-actions">' +
-                            '<button class="btn-mini btn-equip" data-eq="' + idx + '">Mặc</button>' +
-                            '<button class="btn-mini btn-sell" data-sell="' + idx + '">Bán ' + Math.round(rInfo.price * 0.5) + '💎</button>' +
-                            '</div></div>';
-                    });
+            const invTabs=['Thông Tin','Túi Đồ','Kỹ Năng','Cường Hóa'];
+            let bagPage=0;
+            function openBagModal(){openCharacter(1);}
+            const gearSprites=new Map();
+            function gearSprite(it){
+                const sect=it.sect||currentSect.id,r=it.rarityIdx||0,slot=it.slot,key=sect+':'+slot+':'+r;
+                if(gearSprites.has(key))return gearSprites.get(key);
+                const cn=document.createElement('canvas');cn.width=64;cn.height=64;
+                const c=cn.getContext('2d');const col=RARITIES[r].color;
+                const [a,d]=({sword:['#89e9ff','#164261'],mage:['#e3afff','#462467'],demon:['#ff9298','#651d35']})[sect];
+                const poly=(p,fill,stroke=d)=>{c.fillStyle=fill;c.strokeStyle=stroke;c.lineWidth=2;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();c.stroke();};
+                const ball=(x,y,n,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,n,0,Math.PI*2);c.fill();};
+                c.fillStyle='#0b1325';c.fillRect(2,2,60,60);c.strokeStyle=col;c.lineWidth=2;c.strokeRect(3,3,58,58);
+                if(r){const g=c.createRadialGradient(32,32,5,32,32,31);g.addColorStop(0,col+['00','47','72','a3'][r]);g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(4,4,56,56);}
+                if(slot==='weapon'){
+                    if(sect==='sword'){poly([[14,51],[22,42],[20,37],[28,39],[46,13],[55,9],[52,20],[32,44],[34,49],[27,47],[20,55]],a);poly([[27,39],[46,15],[51,13],[32,42]],'#e8fbff');}
+                    else if(sect==='mage'){poly([[13,53],[38,23],[42,27],[18,57]],a);poly([[31,23],[36,11],[50,7],[57,19],[49,31],[42,32],[50,22],[47,15],[40,17]],a);ball(44,23,6,col);}
+                    else{poly([[14,51],[22,43],[18,38],[26,39],[38,31],[47,16],[55,10],[55,24],[50,36],[39,44],[30,46],[32,53],[25,49],[19,56]],a);poly([[32,42],[48,28],[54,14],[53,29],[45,39]],'#ffdee0');}
+                }else if(slot==='robe'){
+                    const w=sect==='mage'?20:sect==='demon'?23:17,k=sect==='demon'?10:3;
+                    poly([[32-w,22-k],[24,16],[32,24],[40,16],[32+w,22-k],[52,39],[45,44],[42,34],[48,54],[16,54],[22,34],[18,44],[12,39]],d,a);
+                    poly([[24,18],[32,24],[40,18],[35,32],[43,50],[21,50],[27,31]],a);poly([[23,36],[41,36],[40,40],[24,40]],col);
+                }else if(slot==='bracer'){
+                    for(const x of [12,35]){poly([[x,28],[x+4,18+(sect==='demon'?-5:0)],[x+14,21],[x+18,32],[x+15,48],[x+4,48]],d,a);poly([[x+3,34],[x+15,28],[x+14,40],[x+5,44]],a);ball(x+9,38,2+r*.5,col);}
+                }else if(slot==='boots'){
+                    for(const x of [11,34]){poly([[x+2,19],[x+15,sect==='mage'?15:19],[x+13,37],[x+19,42],[x+19,49],[x,49],[x,40]],d,a);poly([[x+2,34],[x+13,34],[x+16,42],[x+4,42]],a);if(sect==='demon')poly([[x+13,42],[x+22,40],[x+18,48]],col);}
+                }else{
+                    if(sect==='sword'){poly([[32,11],[51,31],[32,53],[13,31]],a);poly([[32,19],[43,31],[32,45],[21,31]],d);}
+                    else if(sect==='mage'){ball(32,31,19,a);ball(32,31,13,d);poly([[32,18],[39,32],[32,43],[25,32]],col);}
+                    else{poly([[31,13],[47,17],[52,29],[46,45],[32,54],[18,45],[12,29],[17,17]],a);poly([[20,22],[29,26],[32,38],[35,26],[44,22],[40,44],[32,49],[24,44]],d);}
+                    ball(32,32,4+r,col);
                 }
-                html += '</div>';
-                const pills = player.inventory.filter(it => it.consumable === 'healing-pill').length;
-                if (pills) html += '<div class="item-card"><strong>💊 Hồi Huyết Đan ×' + pills + '</strong><button class="btn-mini btn-equip" id="use-healing-pill">Dùng</button></div>';
-                const skillPanel='<div class="item-card"><b>Tu luyện kỹ năng · '+player.potential.toLocaleString('vi-VN')+' tiềm năng</b><small>Tu vi tu luyện: '+player.exp.toLocaleString('vi-VN')+' · Từ trang bị: +'+gearCultivation()+'</small>'+activeSkillKeys.map(k=>{const rank=skillRank(k), gate=k==='shield'?1:k==='nova'?2:0;return '<div class="list-card"><span>'+SECT_SKILLS[currentSect.id][k].name+' · '+rank+'/8<br><small>Hồi chiêu −'+(rank*3.5)+'%</small></span>'+(player.realmIdx<gate?'<small>Mở tại '+REALMS[gate].name+'</small>':rank===8?'<small>Đã tối đa</small>':'<button class="btn-mini btn-equip" data-train="'+k+'">Học · '+skillCost(k)+'</button>')+'</div>';}).join('')+'</div>';
-                showModal('🎒 Túi Đồ & Trang Bị', skillPanel + '<div class="item-card"><b>Nội tại môn phái</b><span>'+innateFocus[currentSect.id][0]+' · Công +'+Math.round(focusRate()*100)+'%</span><span>Tụ Khí · hồi 9 linh lực/giây (cơ bản 6 + nội tại 3)</span><small>Công: '+player.atk+' · Thủ: '+player.def+' · Máu: '+player.maxHp+' · Linh lực: '+player.maxMp+'</small><small>'+realmLabel()+' · '+realmUnlocks[player.realmIdx]+'</small></div>'+html);
-                const pillButton = document.getElementById('use-healing-pill');
-                if (pillButton) pillButton.onclick = () => { if (useHealingPill()) openBagModal(); else saveNotice('Máu đang đầy hoặc đan chưa hồi.'); };
-
-                document.querySelectorAll('[data-train]').forEach(b=>b.onclick=()=>{if(trainSkill(b.dataset.train))openBagModal();});
-                document.querySelectorAll('[data-eq]').forEach(function (btn) {
-                    btn.onclick = function () {
-                        const idx = Number(btn.getAttribute('data-eq'));
-                        const it = player.inventory.splice(idx, 1)[0];
-                        if (!it) return;
-                        if(it.rarityIdx>=2&&!needRealm(it.rarityIdx===2?3:4))return;
-                        const prev = player.equipped[it.slot];
-                        if (prev) player.inventory.push(prev);
-                        player.equipped[it.slot] = it;
-                        recalcStats(false);
-                        playSfx('pickup');
-                        updateHUD();
-                        openBagModal();
-                    };
-                });
-                document.querySelectorAll('[data-unequip]').forEach(function (btn) {
-                    btn.onclick = function () {
-                        const sl = btn.getAttribute('data-unequip');
-                        const prev = player.equipped[sl];
-                        if (!prev) return;
-                        player.inventory.push(prev);
-                        player.equipped[sl] = null;
-                        recalcStats(false);
-                        updateHUD();
-                        openBagModal();
-                    };
-                });
-                document.querySelectorAll('[data-sell]').forEach(function (btn) {
-                    btn.onclick = function () {
-                        const idx = Number(btn.getAttribute('data-sell'));
-                        const it = player.inventory.splice(idx, 1)[0];
-                        if (!it) return;
-                        player.stones += Math.round(RARITIES[it.rarityIdx].price * 0.5);
-                        playSfx('pickup');
-                        updateHUD();
-                        openBagModal();
-                    };
-                });
+                for(let j=0;j<=r;j++)ball(26+j*5-r*2,56,1.4,col);
+                if(r>=2){ball(11,12,2,col);ball(53,51,2,col);}if(r===3){ball(53,13,3,col);ball(11,50,3,col);}
+                gearSprites.set(key,cn);return cn;
+            }
+            function mountGearIcons(root=document){root.querySelectorAll('canvas[data-gear]').forEach(c=>{const [slot,sect,rank]=c.dataset.gear.split(':');c.getContext('2d').drawImage(gearSprite({slot,sect,rarityIdx:+rank}),0,0);});}
+            function stuffIcon(it){return it.consumable?'💊':'<canvas class="gear-sprite" width="64" height="64" data-gear="'+it.slot+':'+(it.sect||currentSect.id)+':'+it.rarityIdx+'" aria-hidden="true"></canvas>';}
+            function itemLabel(it){return it.consumable?'Hồi Huyết Đan':it.name+(it.enhance?' +'+it.enhance:'');}
+            function itemStats(it){return it.consumable?'Hồi 35% máu tối đa.':(RARITIES[it.rarityIdx]?.name||'')+' · Công '+it.atk+' · Thủ '+it.def+' · Máu '+it.hp+' · Linh lực '+it.mp;}
+            function forgeCost(it){return 50*(1+(it.enhance||0))*(1+it.rarityIdx);}
+            function openCharacter(tab=0,idx=-1,confirmDrop=false){
+                const it=player.inventory[idx], fmt=n=>Number(n).toLocaleString('vi-VN');
+                let html='<nav class="char-tabs" aria-label="Bảng nhân vật">'+invTabs.map((name,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+name+'</button>').join('')+'</nav>';
+                if(tab===0){
+                    html+='<div class="item-card"><b>'+currentSect.name+' · '+realmLabel()+'</b><small>'+realmUnlocks[player.realmIdx]+'</small></div><div class="equip-grid">'+EQUIP_SLOTS.map(({icon,key,label})=>{const eq=player.equipped[key];return '<div class="slot-box">'+(eq?stuffIcon(eq):icon)+' '+label+'<br><b>'+(eq?itemLabel(eq):'Trống')+'</b>'+(eq?'<br><button class="btn-mini btn-unequip" data-takeoff="'+key+'">Tháo</button>':'')+'</div>';}).join('')+'</div><div class="item-card"><b>Chỉ số chi tiết</b><span>Máu '+fmt(player.hp|0)+' / '+fmt(player.maxHp)+' · Linh lực '+fmt(player.mp|0)+' / '+fmt(player.maxMp)+'</span><span>Công '+fmt(player.atk)+' · Thủ '+fmt(player.def)+' · Chí mạng '+Math.round(player.crit*100)+'%</span><span>Tu vi '+fmt(totalCultivation())+' (trang bị +'+fmt(gearCultivation())+')</span><span>Tiềm năng '+fmt(player.potential)+' · Linh thạch '+fmt(player.stones)+'</span></div>';
+                }else if(tab===1){
+                    const pages=Math.max(1,Math.ceil(player.inventory.length/60));bagPage=Math.min(bagPage,pages-1);
+                    if(it) html+='<div class="item-card" id="item-detail"><b>'+stuffIcon(it)+' '+itemLabel(it)+'</b><span>'+itemStats(it)+'</span><div class="item-actions">'+(confirmDrop?'<button data-drop-confirm>Xác nhận vứt</button><button data-drop-cancel>Giữ lại</button>':(it.consumable?'<button data-use>Dùng đan</button>':'<button data-equip>Trang bị</button><button data-sell-item>Bán '+Math.round(RARITIES[it.rarityIdx].price*.5)+' 💎</button>')+'<button data-discard>Vứt</button>')+'</div>'+(confirmDrop?'<small>Vứt món này vĩnh viễn?</small>':'')+'</div>';
+                    html+='<small>'+player.inventory.length+' món · Trang '+(bagPage+1)+'/'+pages+'</small><div class="bag-grid">'+Array.from({length:60},(_,i)=>{const k=i+bagPage*60,b=player.inventory[k];return b?'<button data-item="'+k+'" aria-label="'+itemLabel(b)+'" aria-pressed="'+(k===idx)+'">'+stuffIcon(b)+'</button>':'<span aria-hidden="true"></span>';}).join('')+'</div>';
+                    if(pages>1)html+='<div class="item-actions"><button data-page="-1" '+(bagPage===0?'disabled':'')+'>Trang trước</button><button data-page="1" '+(bagPage===pages-1?'disabled':'')+'>Trang sau</button></div>';
+                }else if(tab===2){
+                    const desc={attack:'Tấn công cơ bản, không tốn linh lực.',blast:'Đánh bằng tuyệt kỹ, tiêu hao linh lực.',dash:'Lướt nhanh theo hướng đang nhìn.',beam:'Đại chiêu gây sát thương mạnh.',shield:'Dựng hộ thể để chống đòn.',nova:'Bộc phát quanh người.'};
+                    html+='<div class="item-card"><b>'+fmt(player.potential)+' tiềm năng</b><small>Học không trừ tu vi. Nội tại: '+innateFocus[currentSect.id][0]+' +'+Math.round(focusRate()*100)+'% công; Tụ Khí hồi 9 linh lực/giây.</small></div>'+activeSkillKeys.map(k=>{const rank=skillRank(k),gate=k==='shield'?1:k==='nova'?2:0;return '<div class="list-card"><span class="char-skill-icon">'+buildSkillSpriteSVG(currentSect.id,k)+'</span><div><b>'+SECT_SKILLS[currentSect.id][k].name+' · '+rank+'/8</b><br><small>'+desc[k]+' Hồi chiêu −'+(rank*3.5)+'%.</small></div>'+(player.realmIdx<gate?'<small>Mở tại '+REALMS[gate].name+'</small>':rank===8?'<small>Tối đa</small>':'<button data-learn="'+k+'">Học '+skillCost(k)+'</button>')+'</div>';}).join('');
+                }else{
+                    html+='<div class="item-card"><b>'+fmt(player.stones)+' linh thạch</b><small>Cường hóa đồ đang mặc. Thành công 100%, tối đa +5. Mỗi bậc cộng 8% chỉ số gốc, làm tròn lên.</small></div>'+EQUIP_SLOTS.map(s=>{const eq=player.equipped[s.key];return '<div class="list-card"><span>'+s.label+' · '+(eq?stuffIcon(eq)+' '+itemLabel(eq):'Trống')+'</span>'+(eq&&(eq.enhance||0)<5?'<button data-forge="'+s.key+'">+'+((eq.enhance||0)+1)+' · '+forgeCost(eq)+' 💎</button>':'')+'</div>';}).join('');
+                }
+                showModal('Nhân Vật',html);
+                const body=document.getElementById('modal-body');mountGearIcons(body);
+                body.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>openCharacter(+b.dataset.tab));
+                body.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>openCharacter(1,+b.dataset.item));
+                body.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{bagPage+=+b.dataset.page;openCharacter(1);});
+                body.querySelectorAll('[data-takeoff]').forEach(b=>b.onclick=()=>{const k=b.dataset.takeoff;player.inventory.push(player.equipped[k]);player.equipped[k]=null;recalcStats(false);updateHUD();openCharacter(0);});
+                body.querySelectorAll('[data-learn]').forEach(b=>b.onclick=()=>{if(trainSkill(b.dataset.learn))openCharacter(2);});
+                body.querySelectorAll('[data-forge]').forEach(b=>b.onclick=()=>{const eq=player.equipped[b.dataset.forge],cost=forgeCost(eq);if(player.stones<cost){saveNotice('Không đủ linh thạch.');return;}if((eq.enhance||0)>=5)return;player.stones-=cost;const keys=['atk','def','hp','mp'];eq.baseStats??=Object.fromEntries(keys.map(k=>[k,eq[k]||0]));eq.enhance=(eq.enhance||0)+1;for(const k of keys)eq[k]=eq.baseStats[k]+Math.ceil(eq.baseStats[k]*.08*eq.enhance);recalcStats(false);updateHUD();openCharacter(3);});
+                const bind=(sel,fn)=>{const b=body.querySelector(sel);if(b)b.onclick=fn;};
+                bind('[data-equip]',()=>{if(it.rarityIdx>=2&&!needRealm(it.rarityIdx===2?3:4))return;const prev=player.equipped[it.slot];player.inventory.splice(idx,1);if(prev)player.inventory.push(prev);player.equipped[it.slot]=it;recalcStats(false);updateHUD();openCharacter(0);});
+                bind('[data-use]',()=>{if(useHealingPill())openCharacter(1);else saveNotice('Máu đang đầy hoặc đan chưa hồi.');});
+                bind('[data-sell-item]',()=>{player.stones+=Math.round(RARITIES[it.rarityIdx].price*.5);player.inventory.splice(idx,1);updateHUD();openCharacter(1);});
+                bind('[data-discard]',()=>openCharacter(1,idx,true));bind('[data-drop-cancel]',()=>openCharacter(1,idx));
+                bind('[data-drop-confirm]',()=>{if(player.inventory[idx]===it)player.inventory.splice(idx,1);openCharacter(1);});
             }
 
             function canTake(q){return !q.prev||questState[q.prev].claimed;}
@@ -5559,7 +5556,7 @@
                         ctx.save();
                         ctx.font = '900 18px system-ui, sans-serif';
                         ctx.textAlign = 'center';
-                        ctx.fillText(d.type === 'stone' ? '💎' : d.type === 'quest' ? '✦' : '🎁', dx, d.y);
+                        if(d.type==='item'&&d.item)ctx.drawImage(gearSprite(d.item),dx-14,d.y-25,28,28);else ctx.fillText(d.type === 'stone' ? '💎' : d.type === 'quest' ? '✦' : '🎁', dx, d.y);
                         ctx.restore();
                     });
 
@@ -6104,6 +6101,7 @@
                 });
             });
             document.getElementById('btn-open-bag').onclick = openBagModal;
+            document.getElementById('hud-avatar-btn').onclick=()=>openCharacter(0);
             document.getElementById('btn-open-quest').onclick = function () { openQuestModal(); };
             document.getElementById('btn-open-map').onclick = openMapModal;
             document.getElementById('btn-breakthrough').onclick = doBreakthrough;
