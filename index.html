@@ -1023,6 +1023,18 @@
                 });
             });
             MAPS.sort((a,b)=>regions.indexOf(a.region)-regions.indexOf(b.region));
+            const frontierData=[["kimsa","Kim Sa Hoang Mạc","Kim Sa Hạt","Sa Nha Xà","Kim Giáp Hạt","Sa Tinh","dune"],["tansa","Tàn Sa Cổ Thành","Cổ Thành Khôi","Hoàng Phong Điểu","Kim Sa Vệ","Cổ Đồng Phiến","ruin"],["nhatquan","Nhật Diệm Quan","Nhật Hỏa Hồ","Kim Vũ Nha","Nhật Viêm Tướng","Nhật Diệm Ấn","obelisk"],["tuyetlam","Bạch Tuyết Lâm","Tuyết Nha Lang","Băng Vũ Hạc","Bạch Giáp Lang","Băng Tùng Chi","icepine"],["bangkinh","Băng Kính Động","Băng Kính Ma","Hàn Phách Bức","Kính Giáp Vệ","Kính Tủy","mirror"],["thienhan","Thiên Hàn Phong","Hàn Phong Ưng","Băng Nha Hổ","Hàn Phong Tướng","Thiên Hàn Ấn","glacier"],["loitrach","Lôi Trạch","Lôi Trạch Cóc","Tử Điện Chồn","Lôi Văn Vệ","Lôi Văn Thạch","storm"],["loicot","Thiên Lôi Trụ","Lôi Trụ Khôi","Lam Điện Điểu","Thiên Lôi Vệ","Tụ Điện Tinh","pylon"],["loidao","Lôi Đảo Thiên Môn","Đảo Lôi Hồ","Tử Lôi Ưng","Thiên Môn Tướng","Lôi Đảo Ấn","isle"],["tinhhai","Tinh Hải Bến Cạn","Tinh Hải Giải","Hải Tinh Linh","Lam Giáp Vệ","Tinh Sa Châu","harbor"],["sanho","Xích San Hô Hải","Xích Giáp Ngư","Thủy Quang Linh","San Hô Vệ","Hải Tủy","coral"],["thaotri","Triều Âm Cung","Triều Âm Giao","Thủy Vân Ma","Hải Cung Tướng","Triều Âm Ấn","palace"],["huyenkhong","Huyền Không Đạo","Hư Không Ảnh","Tử Vũ Điểu","Không Hành Vệ","Hư Thạch","void"],["tinhvan","Tinh Vân Kiều","Tinh Vân Kỳ","Ngân Tinh Linh","Tinh Kiều Vệ","Tinh Vân Tủy","bridge"],["thienmon","Tinh Môn Thiên Đài","Tinh Môn Khôi","Thiên Tinh Điểu","Tinh Môn Tướng","Tinh Môn Ấn","orbit"],["vongdao","Vô Cực Luân Đài","Vô Cực Ảnh","Luân Hồi Linh","Vô Cực Hộ Vệ","Luân Hồi Ấn","mandala"]];
+            const frontierColors=[["Kim Sa","#65423f","#ffcf87","#b88654","#654435","#ffd38c"],["Bạch Hàn","#315378","#c5edf6","#86a3c4","#3d5467","#daf5ff"],["Tử Điện","#2b224b","#987ebd","#56416f","#322c49","#dbc4ff"],["Tinh Hải","#13576d","#80d8d6","#34898b","#254c5f","#c1f4d9"],["Huyền Không","#19183f","#77659c","#4b4075","#292646","#dfc6fc"],["Vô Cực","#262042","#d3827c","#755779","#403047","#ffdaab"]];
+            regions.push(...["Kim Sa Hoang Vực","Bạch Hàn Tuyết Vực","Tử Điện Lôi Trạch","Tinh Hải Thủy Vực","Huyền Không Tinh Vực","Vô Cực Luân Đài"]);
+            frontierData.forEach(([id,name,normal,wild,elite,material,frontier],j)=>{
+                const group=Math.floor(j/3),skin=frontierColors[group], npc='keeper_'+id;
+                const base=originalMaps[[0,0,1,2,2,1][group]];
+                const a=base.mobs[j%2],b=base.mobs[(j+1)%2],hp=345+j*31,atk=37+j*1.45,exp=88+j*6;
+                MAPS.push({...base,id,name,frontier,region:regions[3+group],width:2380+j*24,skyTop:skin[1],skyMid:skin[2],skyBot:skin[3],m1:skin[3],m2:skin[4],
+                    npcs:[{id:npc,name:'Trấn Thủ '+name,role:'quest',x:245,robe:skin[4],beard:j%3===2||j===15}],
+                    mobs:[{...a,id:'mob_'+id,hp,atk:Math.round(atk),exp,stones:Math.round(exp*.48),color:skin[4],accent:skin[5]}, {...b,id:'wild_'+id,hp:hp+14,atk:Math.round(atk+3),exp:exp-4,stones:Math.round(exp*.43),color:skin[3],accent:skin[5]}],
+                    boss:{...base.boss,id:'boss_'+id,name:j===15?'Vô Cực Đạo Quân':'Trấn Chủ '+name,hp:2380+j*115,atk:Math.round(57+j*1.55),exp:510+j*31,stones:320+j*16,color:skin[4],accent:skin[5]}});
+            });
             MAPS.forEach((map,i)=>{map.leftTo=MAPS[(i+MAPS.length-1)%MAPS.length].id;map.rightTo=MAPS[(i+1)%MAPS.length].id;});
             const QUEST_DEFS = [
                 { id: 'q1', mapId:'thanhvan', npcId: 'elder', title: 'Trừ khử Thanh Lang Non', desc: 'Tiêu diệt 3 Thanh Lang Non tại Thanh Vân Sơn.', targetId: 'wolf', need: 3, rewardExp: 90, rewardStones: 60 },
@@ -1047,6 +1059,8 @@
                 {merchant:'Thương Nhân Xích Luyện', set:'Xích Luyện', pieces:['Viêm Kiếm','Hỏa Bào','Diễm Hộ Uyển','Đạp Hỏa Ngoa','Xích Tinh Bội']},
                 {merchant:'Thương Nhân Hàn Nguyệt', set:'Hàn Nguyệt', pieces:['Nguyệt Kiếm','Sương Y','Hàn Hộ Uyển','Đạp Vụ Ngoa','Nguyệt Linh Bội']}
             ];
+            frontierData.forEach(([id,name,normal,wild,elite,material,style])=>localNames.push([normal,wild,elite,material,'Ta trấn thủ '+name+'. Hãy giúp Tuần Sứ diệt '+normal+' và lấy '+material+' để thông đường.']));
+            frontierColors.forEach(([set])=>regionalGear.push({merchant:'Thương Nhân '+set,set,pieces:['Linh Kiếm','Đạo Bào','Hộ Uyển','Vân Ngoa','Linh Bội']}));
             QUEST_DEFS.length=0;
             MAPS.forEach((m,i)=>{
                 const [normal,wild,elite,material,dialogue]=localNames[i], guard=m.npcs.find(n=>n.role==='quest');
@@ -1054,9 +1068,9 @@
                 m.npcs.push({id:'watch_'+m.id,name:'Tuần Sứ '+m.name,role:'scout',x:Math.round(m.width*.32),robe:'#0f766e',beard:false,dialogue});
                 guard.dialogue=dialogue;
                 m.gearRegion=Math.floor(i/3);
-                if(i===3||i===6) m.npcs.push({id:'merchant_'+m.id,name:regionalGear[m.gearRegion].merchant,role:'shop',x:460,robe:i===3?'#be123c':'#4338ca',beard:false});
+                if(i>=3&&i%3===0) m.npcs.push({id:'merchant_'+m.id,name:regionalGear[m.gearRegion].merchant,role:'shop',x:460,robe:i===3?'#be123c':'#4338ca',beard:false});
                 m.mobs=[{...a,name:normal},{...b,name:wild},{...a,id:'elite_'+m.id,name:elite,type:'ground',hp:Math.round(a.hp*1.42),atk:Math.round(a.atk*1.27),spd:Math.round(a.spd*.90),w:a.w+7,h:a.h+6,exp:Math.round(a.exp*1.6),stones:Math.round(a.stones*1.55),accent:'#fbbf24',elite:true}];
-                m.hasBoss=(i+1)%3===0;
+                m.hasBoss=(i+1)%3===0||i===24;
                 const common={mapId:m.id,npcId:guard.id};
                 const q1={...common,id:m.id+'_meet',kind:'meet',targetId:'watch_'+m.id,title:'Gặp Tuần Sứ',desc:'Tìm Tuần Sứ '+m.name+' để nghe tình hình.',need:1,rewardExp:25+i*10,rewardStones:12+i*5};
                 const q2={...common,id:m.id+'_hunt',prev:q1.id,kind:'kill',targetId:a.id,title:'Dẹp '+normal,desc:'Hạ 3 '+normal+' tại '+m.name+'.',need:3,rewardExp:75+i*25,rewardStones:42+i*10};
@@ -1614,6 +1628,7 @@
                 }
                 if(region===0) it.hp+=Math.round(8*scale);
                 if(region===1) it.atk+=Math.round(2*scale);
+                if(region!=null&&region>=3){it.hp+=Math.round((3+region)*scale);if(region%2)it.atk+=Math.round(2*scale);else it.def+=Math.round(2*scale);}
                 if(region===2) {it.def+=Math.round(2*scale);it.mp+=Math.round(4*scale);}
                 return it;
             }
@@ -4302,7 +4317,7 @@
             };
             let landscapeCache;
             function paintLandscape(m){
-              const spec=landscapes[m.id], key=m.id+':'+W+':'+H+':'+GROUND_Y;
+              const spec=landscapes[m.id]||[...frontierColors[m.gearRegion-3].slice(1),m.frontier], key=m.id+':'+W+':'+H+':'+GROUND_Y;
               if(landscapeCache?.key!==key){
                 const [top,light,far,soil,accent,mode]=spec;
                 const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=Math.max(1,Math.ceil(h));return c};
@@ -4315,7 +4330,23 @@
                 if(!['crystal','gate','rift'].includes(mode)){const x=W*.72,y=GROUND_Y*.27,r=mode==='moon'?55:30;g=c.createRadialGradient(x,y,3,x,y,r*2.5);g.addColorStop(0,'#fff6dbb0');g.addColorStop(1,'#fff6db00');oval(x,y,r*2.5,r*2.5,g);oval(x,y,r,r,mode==='reed'?'#ffe0aa':'#fff5dc');if(mode==='moon')oval(x+19,y-13,46,46,top);}
                 c=tile.getContext('2d');const y=GROUND_Y;
                 for(let j=-1;j<=3;j++){const x=j*320;
-                  if(mode==='bamboo'){
+                  if(m.frontier){
+                    const mode=m.frontier;
+                    const ridge=(arr,color)=>poly(arr.map(([x0,y0])=>[x+x0,y*y0]),color);
+                    if(mode==='dune') {oval(x+74,y-86,144,61,far);oval(x+212,y-56,143,52,soil);line([[x+30,y-92],[x+89,y-105],[x+174,y-82],[x+260,y-70]],accent,3);}
+                    else if(mode==='ruin'){for(let z=0;z<4;z++){let X=x+28+z*76; c.fillStyle=far;c.fillRect(X,y-74-z%2*38,31,112);line([[X,y-69-z%2*38],[X+29,y-69-z%2*38]],accent,4);}ridge([[0,1],[0,.88],[142,.74],[159,.57],[210,.57],[232,.81],[320,.85],[320,1]],soil);}
+                    else if(mode==='obelisk'||mode==='pylon'){for(const [i,n] of [42,143,253].entries()){const top=y*(.29+i%2*.15);poly([[x+n-18,y],[x+n-7,top+25],[x+n,top],[x+n+10,top+25],[x+n+20,y]],far);line([[x+n,top+8],[x+n,y-28]],accent,3);}if(mode==='pylon')line([[x+42,y*.40],[x+110,y*.51],[x+143,y*.47],[x+205,y*.58],[x+253,y*.36]],accent,4);}
+                    else if(mode==='icepine'){ridge([[0,1],[0,.75],[90,.42],[151,.73],[230,.39],[320,.72],[320,1]],far);for(let n=20;n<320;n+=42){const H=57+n%46;for(let k=0;k<3;k++)poly([[x+n,y-H+k*16],[x+n-17-k*5,y-H+30+k*16],[x+n+17+k*5,y-H+30+k*16]],k%2?accent:soil);}}
+                    else if(mode==='mirror'){for(let n=24;n<320;n+=72){oval(x+n,y-140-(n%43)*2,23,64,far);oval(x+n,y-140-(n%43)*2,17,57,accent);line([[x+n-9,y-178-(n%43)*2],[x+n+7,y-120-(n%43)*2]],far,3);}}
+                    else if(mode==='glacier'){ridge([[0,1],[0,.64],[63,.29],[107,.38],[161,.47],[233,.18],[274,.61],[320,.68],[320,1]],far);ridge([[63,.29],[73,.58],[57,.72],[117,.88],[102,.48]],accent);ridge([[233,.18],[226,.68],[187,.86],[246,.64],[274,.61]],accent);}
+                    else if(mode==='storm'){for(let n=25;n<320;n+=85)oval(x+n,y*.36+(n%3)*25,72,32,soil);line([[x+187,y*.32],[x+154,y*.52],[x+181,y*.5],[x+126,y*.8]],accent,4);for(let n=6;n<320;n+=42)oval(x+n,y-28,43,2,far);}
+                    else if(mode==='isle'||mode==='void'){for(let n=0;n<3;n++){let X=x+47+n*111,Y=y*(.48+(n%2)*.2);poly([[X-47,Y],[X+47,Y],[X+36,Y+27],[X+9,Y+73],[X-29,Y+32]],soil);line([[X-45,Y],[X+45,Y]],accent,5);if(mode==='void')oval(X,Y+83,2,11,accent);else line([[X-18,Y],[X-18,Y-31],[X+19,Y-31],[X+19,Y]],far,7);}}
+                    else if(mode==='harbor'){for(let n=0;n<6;n++)line([[x,y-90+n*14],[x+320,y-90+n*14]],far,3);line([[x,y-34],[x+320,y-34]],soil,12);for(let n=15;n<320;n+=48)line([[x+n,y],[x+n,y-71]],accent,4);poly([[x+104,y-118],[x+104,y-189],[x+150,y-118]],accent);}
+                    else if(mode==='coral'){for(let n=20;n<320;n+=58){let X=x+n,H=54+n%69;line([[X,y],[X+6,y-H],[X+25,y-H-12]],far,10);line([[X+4,y-H*.48],[X-17,y-H*.77],[X-18,y-H]],accent,4);oval(X+25,y-H-12,7,6,accent);}}
+                    else if(mode==='palace'){for(const n of [55,116,202,263]){c.fillStyle=far;c.fillRect(x+n-9,y-165,18,165);}poly([[x+23,y-170],[x+159,y-248],[x+294,y-170]],soil);line([[x+40,y-170],[x+282,y-170]],accent,6);for(let k=0;k<4;k++)line([[x+36+k*15,y-k*11],[x+282-k*15,y-k*11]],accent,3);}
+                    else if(mode==='bridge'){line([[x,y-31],[x+49,y-83],[x+140,y-118],[x+224,y-96],[x+320,y-31]],accent,7);for(let n=34;n<320;n+=42)line([[x+n,y-14],[x+n,y-82-Math.sin(n/320*Math.PI)*36]],far,5);}
+                    else {const cx=x+160,cy=y*(mode==='mandala'?.48:.35);for(let k=0;k<3;k++){c.strokeStyle=k%2?far:accent;c.lineWidth=mode==='mandala'?3:2;c.beginPath();c.ellipse(cx,cy,31+k*23,mode==='mandala'?31+k*23:16+k*12,k*.43,0,Math.PI*2);c.stroke();}for(let n=0;n<8;n++){const a=n*Math.PI/4;oval(cx+70*Math.cos(a),cy+70*Math.sin(a),4,4,accent);}ridge([[0,1],[106,.84],[155,.78],[209,.85],[320,1]],soil);}
+                  }else if(mode==='bamboo'){
                     poly([[x,y],[x,y*.63],[x+80,y*.39],[x+125,y*.51],[x+200,y*.28],[x+320,y*.63],[x+320,y]],far);
                     for(let k=0;k<12;k++){let X=x+k*28,h=46+(k*47)%125;line([[X,y],[X+13,y-h]],soil,5);for(let n=1;n<5;n++){let Y=y-h*n/5;line([[X+n*3-15,Y-9],[X+n*3,Y],[X+n*3+18,Y-12]],accent,2);}}
                   }else if(mode==='terrace'){
@@ -4367,7 +4398,7 @@
                 const img=document.createElement('canvas');img.width=128;img.height=164;
                 const c=img.getContext('2d');c.scale(2,2);c.translate(32,78);
                 const merchant=npc.role==='shop', scout=npc.role==='scout', elder=!!npc.beard;
-                const area=map.gearRegion??0;
+                const area=(map.gearRegion??0)%3;
                 const silk=['#8ee4c5','#eca598','#d7b7fb'][area];
                 const dark=['#183b3b','#482432','#30284e'][area];
                 const ink=elder?'#c6c6d5':'#29263d';
@@ -4416,7 +4447,7 @@
                     if(x===undefined) continue;
                     const img=document.createElement('canvas');img.width=224;img.height=244;
                     const c=img.getContext('2d');c.scale(2,2);c.translate(56,116);
-                    const area=m.gearRegion??0, shop=npc.role==='shop', watch=npc.role==='scout';
+                    const area=(m.gearRegion??0)%3, shop=npc.role==='shop', watch=npc.role==='scout';
                     const wall=['#be9d73','#756480','#826170'][area], beams=['#5b422f','#322a47','#493943'][area], roof=['#72532e','#473552','#683f53'][area], trim=['#e1bf7f','#bba6cc','#d9acac'][area];
                     const p=(a,color)=>{c.fillStyle=color;c.beginPath();a.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
                     const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
@@ -4447,7 +4478,7 @@
                         p([[-w-6,-42-lift],[w+7,-42-lift],[w+12,-37-lift],[-w-10,-37-lift]],roof);
                         line([[-w-9,-37-lift],[w+12,-37-lift]],trim,1.5);
                         box(-24,-61-lift,48,13,beams);line([[-22,-59-lift],[22,-59-lift]],trim,1);
-                        c.font='bold 7px system-ui';c.textAlign='center';c.fillStyle='#fff1b4';c.fillText(['LINH BẢO','XÍCH LUYỆN','HÀN NGUYỆT'][area],0,-51-lift);
+                        c.font='bold 7px system-ui';c.textAlign='center';c.fillStyle='#fff1b4';c.fillText(m.gearRegion===0?'LINH BẢO':regionalGear[m.gearRegion].set.toUpperCase(),0,-51-lift);
                         box(w+4,-14,9,11,wall);line([[w+4,-11],[w+13,-11]],trim,1);
                     }
                     else if(watch){box(w+7,-49,2,45,beams);p([[w+9,-48],[w+19,-48],[w+15,-36],[w+9,-38]],trim);}
@@ -4459,7 +4490,7 @@
             const floraCache=new WeakMap();
             function flora(m){
               if(floraCache.has(m))return floraCache.get(m);
-              const a=m.gearRegion||0, index=MAPS.indexOf(m), trees=[], grass=[];
+              const a=(m.gearRegion||0)%3, index=MAPS.indexOf(m), trees=[], grass=[];
               const palettes=[['#244832','#487d4d','#80ad68','#b8d28b'],['#2d223a','#513153','#795083','#ba83bb'],['#253936','#42635a','#719484','#adbea1']];
               const pink=['#663952','#a04d78','#e47eab','#ffd1de'];
               const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w*2,height:h*2});
