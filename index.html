@@ -593,7 +593,7 @@
         #map-intro:not(.hidden) { animation:map-reveal 2.6s ease both; }
         @keyframes map-reveal { 0%,100% {opacity:0} 12%,80% {opacity:1} }
         @media(prefers-reduced-motion:reduce) { #map-intro:not(.hidden) { animation:none; } }
-</style>
+#btn-quest-auto{position:fixed;right:8px;bottom:calc(173px + env(safe-area-inset-bottom));z-index:23;min-height:40px;}#btn-quest-auto[aria-pressed="true"]{background:#134e4a;border-color:#5eead4}</style>
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -718,6 +718,7 @@
 
     </div>
 
+    <button id="btn-quest-auto" class="glass hud-btn hidden" aria-pressed="false">➤ Tự làm NV</button>
     <button id="btn-auto" class="glass hud-btn hidden" aria-pressed="false">🤖 Auto: Tắt</button>
     <!-- Nút tương tác NPC / Cổng -->
     <button id="npc-prompt" class="glass hidden">E • Tương tác</button>
@@ -1007,11 +1008,33 @@
                 }
             ];
 
-            const QUEST_DEFS = [
-                { id: 'q1', npcId: 'elder', title: 'Trừ khử Thanh Lang Non', desc: 'Tiêu diệt 3 Thanh Lang Non tại Thanh Vân Sơn.', targetId: 'wolf', need: 3, rewardExp: 90, rewardStones: 60 },
-                { id: 'q2', npcId: 'scout', title: 'Quét sạch Thiết Trư', desc: 'Tiêu diệt 4 Thiết Trư tại Lạc Ma Cốc.', targetId: 'boar', need: 4, rewardExp: 180, rewardStones: 120 },
-                { id: 'q3', npcId: 'hermit', title: 'Trảm U Minh Sứ', desc: 'Tiêu diệt 4 U Minh Sứ tại Huyết Ảnh Cấm Địa.', targetId: 'reaper', need: 4, rewardExp: 320, rewardStones: 240 }
+            const regions = ['Thanh Vân Sơn Mạch','Lạc Ma U Cốc','Huyết Ảnh Linh Trạch'];
+            const extensions = [
+                [['trucphong','Trúc Phong Lĩnh','Trúc Phong Lang','wolf',103,13,30],['vanhai','Vân Hải Thiên Đài','Vân Dực Bức','bat',120,15,35]],
+                [['huyenam','Huyền Âm Cốc','Âm Nha Trư','boar',190,22,52],['xichluyen','Xích Luyện Uyên','Xích Linh Ma','imp',214,24,60]],
+                [['mocvu','Mộc Vụ Trạch','Mộc Linh Thạch Ma','golem',290,33,78],['nguyetdam','Hàn Nguyệt Linh Đầm','Hàn Nguyệt U Linh','reaper',320,36,85]]
             ];
+            const additionalQuests = [];
+            const originalMaps = MAPS.slice();
+            originalMaps.forEach((parent, group) => {
+                parent.region = regions[group];
+                extensions[group].forEach(([id,name,mobName,kind,hp,atk,exp],j)=>{
+                    const orig=parent.mobs.find(m=>m.kind===kind)||parent.mobs[0], npc='keeper_'+id, target='mob_'+id;
+                    MAPS.push({...parent,id,name,region:regions[group],width:parent.width+80*(j+1),npcs:[{id:npc,name:'Thủ Hộ '+name,role:'quest',x:245,robe:'#0f766e',beard:false}],mobs:[{...orig,id:target,name:mobName,hp,atk,exp,stones:Math.round(exp*.48)},{...parent.mobs[j%2],id:'wild_'+id}],boss:{...parent.boss,id:'boss_'+id,name:'Hộ Pháp '+name,hp:Math.round(parent.boss.hp*(1.08+j*.09))}});
+                    const need=3+group;
+                    additionalQuests.push({id:'quest_'+id,mapId:id,npcId:npc,title:'Trừ '+mobName,desc:'Đánh bại '+need+' '+mobName+' tại '+name+'.',targetId:target,need,rewardExp:Math.round(exp*need*1.15),rewardStones:Math.round(exp*need*.65)});
+                });
+            });
+            MAPS.sort((a,b)=>regions.indexOf(a.region)-regions.indexOf(b.region));
+            MAPS.forEach((map,i)=>{map.leftTo=MAPS[(i+MAPS.length-1)%MAPS.length].id;map.rightTo=MAPS[(i+1)%MAPS.length].id;});
+            const QUEST_DEFS = [
+                { id: 'q1', mapId:'thanhvan', npcId: 'elder', title: 'Trừ khử Thanh Lang Non', desc: 'Tiêu diệt 3 Thanh Lang Non tại Thanh Vân Sơn.', targetId: 'wolf', need: 3, rewardExp: 90, rewardStones: 60 },
+                { id: 'q2', mapId:'lacma', npcId: 'scout', title: 'Quét sạch Thiết Trư', desc: 'Tiêu diệt 4 Thiết Trư tại Lạc Ma Cốc.', targetId: 'boar', need: 4, rewardExp: 180, rewardStones: 120 },
+                { id: 'q3', mapId:'huyetanh', npcId: 'hermit', title: 'Trảm U Minh Sứ', desc: 'Tiêu diệt 4 U Minh Sứ tại Huyết Ảnh Cấm Địa.', targetId: 'reaper', need: 4, rewardExp: 320, rewardStones: 240 }
+            ];
+
+            QUEST_DEFS.push(...additionalQuests);
+            QUEST_DEFS.sort((a,b)=>MAPS.findIndex(m=>m.id===a.mapId)-MAPS.findIndex(m=>m.id===b.mapId));
 
             /* === 4. MINI-ENGINE PIXELFX === */
             const FX_W = 320;
@@ -1292,6 +1315,38 @@
             let currentMap = MAPS[0];
             let gameStarted = false;
             let autoMode = false;
+            let mapLap = 0;
+            let questRun = null;
+            let questAim = null;
+            const lapReward = () => 1 + Math.min(mapLap,10)*.15;
+            function stopQuestRun(note) {
+                if(!questRun) return;
+                questRun=null; questAim=null;
+                document.getElementById('btn-quest-auto').setAttribute('aria-pressed','false');
+                document.getElementById('btn-quest-auto').textContent='➤ Tự làm NV';
+                if(note) saveNotice(note);
+            }
+            function startQuestRun() {
+                if(!gameStarted) return;
+                if(questRun) {stopQuestRun('Đã dừng tự làm nhiệm vụ.');return;}
+                const here=QUEST_DEFS.find(q=>q.mapId===currentMap.id);
+                const tracked=QUEST_DEFS.find(q=>q.id===activeQuestId);
+                const q=[here,tracked,...QUEST_DEFS].find(q=>q&&!questState[q.id].claimed);
+                if(!q) {saveNotice('Đã xong nhiệm vụ vòng này. Đi qua cổng cuối để bắt đầu vòng mới.');return;}
+                if(questState[q.id].completed) {saveNotice('Nhiệm vụ đã xong. Bấm Nhận Thưởng.');return;}
+                if(autoMode) toggleAutoMode();
+                if(player.flying) toggleFlyMode();
+                questState[q.id].accepted=true; activeQuestId=q.id; questRun=q;
+                document.getElementById('btn-quest-auto').setAttribute('aria-pressed','true');
+                document.getElementById('btn-quest-auto').textContent='■ Dừng tự làm';
+                updateHUD();
+            }
+            function nextLap() {
+                mapLap++;
+                for(const q of QUEST_DEFS) Object.assign(questState[q.id],{accepted:q===QUEST_DEFS[0],progress:0,completed:false,claimed:false});
+                activeQuestId=QUEST_DEFS[0].id;
+                saveNotice('Vòng '+(mapLap+1)+' · Quái mạnh hơn, thưởng cao hơn.');
+            }
             let pillCooldown = 0;
             const pillPrice = 12;
             let worldTime = 0;
@@ -1375,6 +1430,9 @@
                 ]
             };
 
+            function getMapPlatforms(m){
+                return mapPlatforms[m.id] || (m.region===regions[0]?mapPlatforms.thanhvan:m.region===regions[1]?mapPlatforms.lacma:mapPlatforms.huyetanh);
+            }
             const player = {
                 x: 200, y: GROUND_Y, vx: 0, vy: 0,
                 facing: 1, grounded: true, jumpsLeft: 2,
@@ -1494,6 +1552,7 @@
 
             function getAimAngle() {
                 const oy = player.y - 38;
+                if (questAim && questAim.hp > 0) return Math.atan2(questAim.y-questAim.h*.5-oy,questAim.x-player.x);
                 if (!autoMode && aimWorldX !== null && aimWorldY !== null) {
                     const dx = aimWorldX - player.x;
                     const dy = aimWorldY - oy;
@@ -2407,10 +2466,10 @@
                     kind: def.kind || 'wolf',
                     x: sx, y: GROUND_Y - baseFlyH,
                     vx: 0, w: def.w, h: def.h,
-                    hp: def.hp, maxHp: def.hp,
-                    atk: def.atk, spd: def.spd,
+                    hp: Math.round(def.hp*(1+Math.min(mapLap,10)*.12)), maxHp: Math.round(def.hp*(1+Math.min(mapLap,10)*.12)),
+                    atk: Math.round(def.atk*(1+Math.min(mapLap,10)*.06)), spd: def.spd,
                     color: def.color, accent: def.accent,
-                    exp: def.exp, stones: def.stones,
+                    exp: Math.round(def.exp*lapReward()), stones: Math.round(def.stones*lapReward()),
                     facing: -1, anim: Math.random() * 6,
                     hurtFlash: 0, atkCd: 0.8,
                     isBoss: !!isBoss,
@@ -2459,10 +2518,11 @@
                     // Cập nhật tiến độ nhiệm vụ
                     QUEST_DEFS.forEach(function (q) {
                         const qs = questState[q.id];
-                        if (qs && qs.accepted && !qs.claimed && !qs.completed && q.targetId === en.id) {
+                        if (qs && qs.accepted && !qs.claimed && !qs.completed && q.mapId===currentMap.id && q.targetId === en.id) {
                             qs.progress = Math.min(q.need, qs.progress + 1);
                             if (qs.progress >= q.need) {
                                 qs.completed = true;
+                                if(questRun?.id===q.id) stopQuestRun('Đã xong nhiệm vụ. Bấm Nhận Thưởng.');
                                 bannerText = { text: '✅ Hoàn thành nhiệm vụ: ' + q.title, color: '#4ade80', life: 2.2 };
                             }
                         }
@@ -4239,7 +4299,7 @@
                 }
 
                 // Các tầng đất đá trên cao có thể nhảy lên đứng
-                const plats = mapPlatforms[m.id] || [];
+                const plats = getMapPlatforms(m);
                 plats.forEach(function (pl) {
                     const px = pl.x - cameraX;
                     const py = GROUND_Y - pl.yOff;
@@ -4339,6 +4399,8 @@
             function handleInteract() {
                 if (!gameStarted || !nearbyInteract) return;
                 if (nearbyInteract.type === 'portal') {
+                    stopQuestRun();
+                    if(currentMap===MAPS.at(-1)&&!nearbyInteract.fromLeft&&nearbyInteract.target===MAPS[0].id) nextLap();
                     switchMap(nearbyInteract.target, nearbyInteract.fromLeft);
                 } else if (nearbyInteract.type === 'npc') {
                     const npc = nearbyInteract.npc;
@@ -4477,10 +4539,10 @@
                 const qs = questState[qId];
                 if (!q || !qs || !qs.completed || qs.claimed) return;
                 qs.claimed = true;
-                player.exp += q.rewardExp;
-                player.stones += q.rewardStones;
+                player.exp += Math.round(q.rewardExp*lapReward());
+                player.stones += Math.round(q.rewardStones*lapReward());
                 playSfx('pickup');
-                addFloat(player.x, player.y - 90, '+' + q.rewardExp + ' EXP • +' + q.rewardStones + ' 💎', '#fde047', 16);
+                addFloat(player.x, player.y - 90, '+' + Math.round(q.rewardExp*lapReward()) + ' EXP • +' + Math.round(q.rewardStones*lapReward()) + ' 💎', '#fde047', 16);
                 const nextQ = QUEST_DEFS.find(function (z) { return !questState[z.id].claimed; });
                 if (nextQ) {
                     questState[nextQ.id].accepted = true;
@@ -4497,7 +4559,7 @@
                     html += '<div class="list-card" style="' + (highlight ? 'border-color:#fbbf24' : '') + '">' +
                         '<div><div style="font-weight:900;color:#fde68a">' + q.title + ' (' + qs.progress + '/' + q.need + ')</div>' +
                         '<div style="font-size:11px;color:#cbd5e1">' + q.desc + '</div>' +
-                        '<div style="font-size:10px;color:#4ade80;margin-top:2px">Thưởng: ' + q.rewardExp + ' EXP • ' + q.rewardStones + ' Linh Thạch</div></div>';
+                        '<div style="font-size:10px;color:#4ade80;margin-top:2px">Thưởng: ' + Math.round(q.rewardExp*lapReward()) + ' EXP • ' + Math.round(q.rewardStones*lapReward()) + ' Linh Thạch</div></div>';
                     if (qs.claimed) {
                         html += '<span style="color:#94a3b8;font-weight:800">Đã nhận</span>';
                     } else if (qs.completed) {
@@ -4535,15 +4597,17 @@
                 let html = '';
                 MAPS.forEach(function (m) {
                     const isHere = m.id === currentMap.id;
+                    if(MAPS.indexOf(m)%3===0) html+='<h3 style="color:#fde68a">'+m.region+'</h3>'; 
                     html += '<div class="list-card" style="' + (isHere ? 'border-color:#38bdf8' : '') + '">' +
                         '<div><div style="font-weight:900;color:#7dd3fc">🗺️ ' + m.name + '</div>' +
                         '<div style="font-size:11px;color:#cbd5e1">Boss: ' + m.boss.name + '</div></div>' +
                         '<button class="btn-mini btn-equip" style="flex:none;padding:7px 14px" data-goto="' + m.id + '">' + (isHere ? 'Đang ở đây' : 'Dịch chuyển') + '</button>' +
                         '</div>';
                 });
-                showModal('🗺️ Bản Đồ Tu Tiên', html);
+                showModal('🗺️ Bản Đồ Tu Tiên · Vòng '+(mapLap+1), html);
                 document.querySelectorAll('[data-goto]').forEach(function (btn) {
                     btn.onclick = function () {
+                        stopQuestRun();
                         switchMap(btn.getAttribute('data-goto'), false);
                         closeModal();
                     };
@@ -4882,7 +4946,7 @@
 
             function update(dt) {
                 pillCooldown = Math.max(0, pillCooldown - dt);
-                if (autoMode && player.hp <= player.maxHp * 0.4) useHealingPill();
+                if ((autoMode || questRun) && player.hp <= player.maxHp * 0.4) useHealingPill();
                 Object.keys(player.cd).forEach(function (k) { if (player.cd[k] > 0) player.cd[k] -= dt; });
                 if (player.comboTimer > 0) player.comboTimer -= dt;
                 if (player.attackAnim > 0) player.attackAnim -= dt;
@@ -4934,6 +4998,30 @@
                 if (keys['KeyD'] || keys['ArrowRight']) md += 1;
 
                 // Chế độ Auto Đánh (phím V hoặc nút Auto)
+                questAim=null;
+                if(questRun && md===0 && player.beamChargeTimer<=0){
+                    if(currentMap.id!==questRun.mapId){
+                        const direction=MAPS.indexOf(currentMap)<MAPS.findIndex(m=>m.id===questRun.mapId)?1:-1;
+                        if((direction>0&&player.x>currentMap.width-150)||(direction<0&&player.x<150)) switchMap(direction>0?currentMap.rightTo:currentMap.leftTo,direction<0);
+                        else md=direction;
+                    }else{
+                        questAim=enemies.filter(e=>e.hp>0&&e.id===questRun.targetId).sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0]||null;
+                        if(!questAim && spawnTimer<=0){
+                            const extra=enemies.findIndex(e=>!e.isBoss&&e.id!==questRun.targetId);
+                            if(enemies.length>=5&&extra>=0) enemies.splice(extra,1);
+                            spawnEnemy(false,questRun.targetId);
+                            spawnTimer=2.4;
+                        }
+                        if(questAim){
+                            const dx=questAim.x-player.x;
+                            player.facing=dx>=0?1:-1;
+                            if(Math.abs(dx)>68) md=player.facing;
+                            else if(player.cd.beam<=0&&player.mp>=35) doBeam();
+                            else if(player.cd.blast<=0&&player.mp>=18) doBlast();
+                            else if(player.cd.attack<=0) doAttack();
+                        }
+                    }
+                }
                 if (autoMode && md === 0 && player.beamChargeTimer <= 0 && enemies.length > 0) {
                     let nearest = enemies[0];
                     let bestDist = Math.abs(nearest.x - player.x);
@@ -4977,7 +5065,7 @@
 
                     let landed = false;
                     if (player.vy >= 0) {
-                        const plats = mapPlatforms[currentMap.id] || [];
+                        const plats = getMapPlatforms(currentMap);
                         for (let i = 0; i < plats.length; i++) {
                             const pl = plats[i];
                             const py = GROUND_Y - pl.yOff;
@@ -5019,7 +5107,7 @@
                 else promptEl.classList.add('hidden');
 
                 spawnTimer -= dt;
-                if (spawnTimer <= 0 && enemies.length < 5) { spawnEnemy(false); spawnTimer = 2.4; }
+                if (spawnTimer <= 0 && enemies.length < 5) { spawnEnemy(false,questRun?.mapId===currentMap.id?questRun.targetId:undefined); spawnTimer = 2.4; }
 
                 if (beam) {
                     beam.life -= dt; beam.tick -= dt;
@@ -5605,6 +5693,7 @@
                 document.getElementById('move-controls').classList.remove('hidden');
                 document.getElementById('skill-bar').classList.remove('hidden');
                 document.getElementById('btn-auto').classList.remove('hidden');
+                document.getElementById('btn-quest-auto').classList.remove('hidden');
                 updateSkillBarSprites();
                 if (enemies.length === 0) {
                     if (currentMap.id === 'thanhvan') {
@@ -5628,6 +5717,7 @@
 
             function toggleAutoMode() {
                 if (!gameStarted) return;
+                if(questRun) stopQuestRun();
                 autoMode = !autoMode;
                 const btn = document.getElementById('btn-auto');
                 if (btn) { btn.textContent = autoMode ? '🤖 Auto: Bật' : '🤖 Auto: Tắt'; btn.setAttribute('aria-pressed', String(autoMode)); }
@@ -5776,6 +5866,7 @@
 
             // Gắn sự kiện các nút HUD
             document.getElementById('btn-auto').onclick = toggleAutoMode;
+            document.getElementById('btn-quest-auto').onclick = startQuestRun;
             document.getElementById('btn-fly').onclick = toggleFlyMode;
             document.getElementById('btn-sound').onclick = function () {
                 soundOn = !soundOn;
@@ -5809,6 +5900,8 @@
                 document.getElementById('move-controls').classList.add('hidden');
                 document.getElementById('skill-bar').classList.add('hidden');
                 document.getElementById('btn-auto').classList.add('hidden');
+                document.getElementById('btn-quest-auto').classList.add('hidden');
+                stopQuestRun();
                 document.getElementById('boss-hud').classList.add('hidden');
                 document.getElementById('npc-prompt').classList.add('hidden');
                 renderPreview();
@@ -5849,7 +5942,7 @@
             saveButton.onclick = () => {
                 if (!gameStarted) return;
                 try {
-                    localStorage.setItem(saveKey, JSON.stringify({v:1, sect:currentSect.id, map:currentMap.id, realm:player.realmIdx, exp:player.exp, stones:player.stones, inventory:player.inventory, equipped:player.equipped, quests:questState, active:activeQuestId, kills, mapKills, seq:itemUidSeq}));
+                    localStorage.setItem(saveKey, JSON.stringify({v:1, lap:mapLap, sect:currentSect.id, map:currentMap.id, realm:player.realmIdx, exp:player.exp, stones:player.stones, inventory:player.inventory, equipped:player.equipped, quests:questState, active:activeQuestId, kills, mapKills, seq:itemUidSeq}));
                     refreshLoad();
                     saveNotice('Đã lưu tiến độ trên trình duyệt này.');
                 } catch { saveNotice('Không lưu được. Trình duyệt có thể đang chặn bộ nhớ.'); }
@@ -5857,6 +5950,7 @@
             loadButton.onclick = () => {
                 const d = readGameSave();
                 if (!d) { refreshLoad(); saveNotice('Không tìm thấy bản lưu hợp lệ.'); return; }
+                mapLap = Number.isSafeInteger(d.lap)&&d.lap>=0 ? d.lap : 0;
                 switchMap(d.map, false);
                 player.realmIdx = d.realm;
                 player.exp = d.exp;
