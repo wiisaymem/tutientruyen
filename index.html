@@ -1078,6 +1078,41 @@
                 QUEST_DEFS.push(q1,q2,q3);
             });
 
+
+            const expansionGroups=[["Xích Hà Đan Vực","#502139","#e79577","#a86254","#59333c","#ffd093",["Lò Đan Xích Hà","Dược Nham Cốc","Hỏa Đỉnh Đài"],"furnace"],["Thiên Mộc Linh Vực","#194843","#9cd49a","#51845e","#274535","#dfefa9",["Vạn Diệp Lâm","Cổ Căn Kiều","Thần Mộc Điện"],"wood"],["Bạch Cốt U Địa","#33273b","#af98ad","#766978","#433647","#f5ded4",["Bạch Cốt Than","U Đăng Đạo","Vạn Cốt Môn"],"bone"],["Vân Kình Thiên Hải","#254c77","#a9dbe5","#608eac","#324961","#e1f9ff",["Vân Kình Bến Mây","Thiên Phàm Đạo","Kình Vương Đài"],"sail"],["Huyền Thiết Kiếm Vực","#323c57","#aebdcc","#677791","#343d50","#d8ecff",["Thiết Sa Cốc","Kiếm Vũ Lĩnh","Vạn Kiếm Trủng"],"blade"],["Hoàng Tuyền Minh Vực","#49353e","#e2b479","#90674f","#503943","#ffdfab",["Hoàng Tuyền Độ","Vong Xuyên Kiều","Minh Hà Điện"],"river"],["Cửu Tiêu Tinh Đình","#292d67","#9aa7e0","#686ea4","#3d4075","#e5e8ff",["Lạc Tinh Nguyên","Tinh Đẩu Các","Cửu Tiêu Đình"],"star"],["Thái Hư Tịch Cảnh","#422f63","#bd8fb0","#835e95","#4a355e","#fce3fb",["Tịch Quang Hải","Hư Không Phệ Uyên","Thái Hư Thiên Môn"],"rift2"],["Thiên Ngoại","#201b47","#8a6cbe","#624da1","#30234e","#ffda9d",["Thiên Ngoại Vấn Đạo Đài"],"final"]], expansionForms=[["Hỏa Hồ","Đan Bức","Viêm Giáp"],["Mộc Lang","Diệp Vũ","Cổ Mộc Vệ"],["Cốt Khôi","U Nha","Bạch Cốt Tướng"],["Vân Kình","Thiên Âu","Kình Vệ"],["Thiết Khôi","Kiếm Linh","Huyền Thiết Vệ"],["Minh Giao","U Đăng Linh","Minh Hà Vệ"],["Tinh Hồ","Thiên Tước","Tinh Giáp"],["Hư Ảnh","Tịch Linh","Thái Hư Vệ"],["Thiên Ma","Đạo Ảnh","Thiên Ngoại Vệ"]];
+            const cityRows=[["thanhvanthanh","Thanh Vân Thành",1,0,"Vân Kiều"],["linhhaithanh","Linh Hải Thành",25,6,"Hải Phố"],["cuutieuthanh","Cửu Tiêu Thành",43,12,"Tinh Nhai"]];
+            const extraArt={};
+            let adventureNo=25;
+            expansionGroups.slice(0,4).forEach(([region,...data],gi)=>{
+                const [top,light,far,soil,accent,names,style]=data, tag=region.split(' ').slice(0,2).join(' '), proto=originalMaps[gi%3];
+                const gearRegion=regionalGear.length;
+                regionalGear.push({merchant:'Thương Nhân '+tag,set:tag,pieces:['Linh Binh','Đạo Y','Hộ Uyển','Vân Ngoa','Linh Bội']});
+                names.forEach((name,v)=>{
+                    const n=adventureNo++,j=n-25,id='outer_'+j,hp=850+34*j+2*j*j,atk=71+3*j,exp=238+11*j, boss=v===names.length-1;
+                    const prefix=name.split(' ').slice(0,2).join(' '), labels=expansionForms[gi].map(x=>prefix+' '+x);
+                    const m={...proto,id,name,region,gearRegion,frontier:'outer',width:2820+j*18,skyTop:top,skyMid:light,skyBot:far,hasBoss:boss,
+                      npcs:[{id:id+'_guard',name:'Trấn Thủ '+name,role:'quest',x:245,robe:soil,beard:boss,dialogue:'Đạo hữu đã tới '+name+'. '+(boss?'Trấn chủ giữ pháp ấn cuối vùng.':'Yêu thú đang chặn lối đi qua vùng này.')},{id:id+'_scout',name:'Tuần Sứ '+name,role:'scout',x:Math.round((2820+j*18)*.32),robe:far,dialogue:'Đạo hữu, hãy theo dấu linh khí tại '+name+'.'}],
+                      mobs:[0,1,2].map((i)=>({...proto.mobs[i%2],id:id+'_mob'+i,name:labels[i],hp:Math.round(hp*[1,1.08,1.42][i]),atk:Math.round(atk*[1,1.07,1.27][i]),exp:Math.round(exp*[1,.96,1.6][i]),stones:Math.round(exp*[.42,.39,.65][i]),elite:i===2,type:i===1?proto.mobs[1].type:'ground',color:soil,accent:i===2?'#fde68a':accent})),
+                      boss:{...proto.boss,id:id+'_boss',name:j===24?'Thiên Ngoại Đạo Quân':'Trấn Chủ '+name,hp:Math.round(hp*4.1),atk:Math.round(atk*1.38),exp:Math.round(exp*3.2),stones:Math.round(exp*1.7),type:'ground',color:soil,accent}};
+                    if(v===0)m.npcs.push({id:id+'_shop',name:regionalGear[gearRegion].merchant,role:'shop',x:480,robe:accent});
+                    MAPS.push(m); extraArt[id]={palette:[top,light,far,soil,accent,'outer'],style,v};
+                    const [q1,q2,q3]=[id+'_meet',id+'_hunt',id+'_gather'], target=boss?m.boss:m.mobs[2], material=prefix+(boss?' Trấn Ấn':' Linh Tủy'), c={mapId:id,npcId:m.npcs[0].id};
+                    QUEST_DEFS.push({...c,id:q1,kind:'meet',targetId:m.npcs[1].id,title:'Thăm dò '+name,desc:'Gặp '+m.npcs[1].name+' để nghe tin.',need:1,rewardExp:25+n*10,rewardStones:12+n*5},{...c,id:q2,kind:'kill',targetId:m.mobs[0].id,title:'Khai thông '+name,desc:'Hạ 3 '+labels[0]+' trên đường.',need:3,rewardExp:75+n*25,rewardStones:42+n*10},{...c,id:q3,kind:'collect',targetId:target.id,material,title:'Thu '+material,desc:'Đánh bại '+target.name+' và nhặt '+material+'.',need:boss?1:2,rewardExp:125+n*35,rewardStones:65+n*18});
+                });
+            });
+            const adventures=MAPS.slice();
+            cityRows.forEach(([id,name,after,gearRegion,ward],ci)=>{
+                const by=adventures[after-1],next=adventures[after], order=MAPS.indexOf(by)+1;if(!next)return;
+                const shades=[['#2a6476','#f1d399','#8a9d80','#424f4e','#fbe2a1'],['#23566a','#dbbf9c','#73939b','#3b5560','#f6e5c8'],['#272851','#bd99c8','#807494','#453e62','#fbe3b9']][ci];
+                const residents=[['Thành Chủ',240,'quest'],['Chưởng Quầy',470,'shop'],['Tuần Sứ Trấn Môn',900,'scout'],['Dược Sư',1250,'shop'],['Thợ Rèn',1580,'shop'],['Đăng Sứ',1900,'resident'],['Hộ Vệ',2280,'resident'],['Thư Lại',2610,'resident']].map(([role,x,kind],i)=>({id:id+'_'+i,name:role+' '+ward,role:kind,x,robe:shades[i%5],beard:i===0||i===4,dialogue:'Đây là '+name+', nơi đạo hữu có thể nghỉ chân. '+(i===2?'Qua cổng phải sẽ đến '+next.name+'.':'Hãy gặp Tuần Sứ Trấn Môn để hỏi đường tới '+next.name+'.')}));
+                const m={...by,id,name,region:'Tam Đại Tiên Thành',gearRegion,city:true,width:2930,frontier:'city',npcs:residents,mobs:[],boss:null,hasBoss:false};
+                MAPS.splice(order,0,m);extraArt[id]={palette:[...shades,'city'],style:'city',v:ci};
+                const qi=QUEST_DEFS.findIndex(q=>q.mapId===next.id);
+                QUEST_DEFS.splice(qi,0,{id:id+'_pass',mapId:id,npcId:residents[0].id,kind:'meet',targetId:residents[2].id,title:'Thông hành '+name,desc:'Hỏi Tuần Sứ Trấn Môn đường tới '+next.name+'.',need:1,rewardExp:80+after*9,rewardStones:45+after*4});
+            });
+            MAPS.forEach((m,i)=>{m.leftTo=MAPS[(i+MAPS.length-1)%MAPS.length].id;m.rightTo=MAPS[(i+1)%MAPS.length].id;});
+            QUEST_DEFS.forEach((q,i)=>{q.prev=QUEST_DEFS[i-1]?.id;});
+
             /* === 4. MINI-ENGINE PIXELFX === */
             const FX_W = 320;
             const FX_H = 180;
@@ -2531,6 +2566,7 @@
 
             /* === 8. QUÁI VẬT & SÁT THƯƠNG === */
             function spawnEnemy(isBoss, forcedId, spawnX) {
+                if(currentMap.city)return;
                 const available=currentMap.mobs.filter(m=>(respawnAt.get(m.id)||0)<=worldTime&&(!m.elite||!enemies.some(e=>e.hp>0&&e.id===m.id)));
                 const def = isBoss ? currentMap.boss : forcedId ? available.find(m=>m.id===forcedId) : available[Math.floor(Math.random()*available.length)];
                 if(isBoss&&enemies.some(e=>e.isBoss&&e.hp>0)) return;
@@ -4316,7 +4352,7 @@
             };
             let landscapeCache;
             function paintLandscape(m){
-              const spec=landscapes[m.id]||[...frontierColors[m.gearRegion-3].slice(1),m.frontier], key=m.id+':'+W+':'+H+':'+GROUND_Y;
+              const spec=extraArt[m.id]?.palette||landscapes[m.id]||[...frontierColors[m.gearRegion-3].slice(1),m.frontier], key=m.id+':'+W+':'+H+':'+GROUND_Y;
               if(landscapeCache?.key!==key){
                 const [top,light,far,soil,accent,mode]=spec;
                 const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=Math.max(1,Math.ceil(h));return c};
@@ -4329,7 +4365,30 @@
                 if(!['crystal','gate','rift'].includes(mode)){const x=W*.72,y=GROUND_Y*.27,r=mode==='moon'?55:30;g=c.createRadialGradient(x,y,3,x,y,r*2.5);g.addColorStop(0,'#fff6dbb0');g.addColorStop(1,'#fff6db00');oval(x,y,r*2.5,r*2.5,g);oval(x,y,r,r,mode==='reed'?'#ffe0aa':'#fff5dc');if(mode==='moon')oval(x+19,y-13,46,46,top);}
                 c=tile.getContext('2d');const y=GROUND_Y;
                 for(let j=-1;j<=3;j++){const x=j*320;
-                  if(m.frontier){
+                  if(mode==='outer'||mode==='city'){
+                    const {style,v}=extraArt[m.id], Y=y-45-v*19;
+                    const block=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,b,w,h);};
+                    const path=(p,col,w)=>line(p.map(([a,b])=>[x+a,b]),col,w);
+                    const shape=(p,col)=>poly(p.map(([a,b])=>[x+a,b]),col);
+                    const disc=(a,b,r,h,col)=>oval(x+a,b,r,h,col);
+                    if(style==='city'){
+                       for(let k=0;k<6;k++){const a=k*58-12,h=74+(k*39+v*17)%106;block(a,Y-h,49,h+75,far);shape([[a-8,Y-h],[a+24,Y-h-27-v*7],[a+58,Y-h]],soil);for(let s=0;s<3;s++)block(a+8+s*12,Y-h+19,6,10,accent);}
+                       path([[0,Y+6],[320,Y+6]],soil,10);
+                    }else{
+                       shape([[0,y],[0,Y-52],[40,Y-140-v*12],[85,Y-93],[131,Y-164],[187,Y-77],[242,Y-117],[320,Y-52],[320,y]],far);
+                       for(let k=0;k<3;k++){const a=42+k*115+(v%2)*13,b=Y-35-(k*51+v*31)%80;
+                         if(style==='furnace'){disc(a,b,27,16,soil);block(a-16,b,32,y-b,soil);disc(a,b-7,12,24,accent);if(v===2)path([[a-35,b+20],[a+35,b+20]],accent,5);}
+                         else if(style==='wood'){path([[a-22,y],[a,b+12],[a+16,b-12]],soil,12+v*5);for(let n=0;n<4;n++)disc(a+(n-2)*14,b-7-n%2*12,22+v*3,13,n%2?accent:soil);}
+                         else if(style==='bone'){path([[a-23,y],[a-10,b+10],[a+3,b],[a+18,b+26]],accent,5+v);disc(a+5,b+10,8,6,soil);}
+                         else if(style==='sail'){shape([[a-34,b+42],[a+48,b+42],[a+29,b+55],[a-17,b+55]],soil);shape([[a,b+39],[a,b-24-v*9],[a+34,b+38]],accent);}
+                         else if(style==='blade'){shape([[a-9,y],[a-9,b],[a+11,b-38-v*7],[a+12,y]],soil);path([[a+4,b-11],[a+4,y-8]],accent,4);}
+                         else if(style==='river'){disc(a,b+59,53,9,accent);path([[a-39,b+20],[a,b-7],[a+39,b+20]],soil,8);path([[a-23,b+10],[a-23,y-15]],soil,5);}
+                         else if(style==='star'){for(let n=0;n<v+3;n++)disc(a+15*Math.cos(n*2.3),b+19*Math.sin(n*2.3),3+n%3,3,accent);path([[a-27,y],[a,b+23],[a+20,y]],soil,8);}
+                         else if(style==='rift2'){path([[a-23,b-34],[a+10,b-5],[a-10,b+39],[a+25,b+80]],accent,4+v);shape([[a-40,y],[a-12,b+14],[a+11,y]],soil);}
+                         else{for(let n=0;n<3;n++){c.beginPath();c.strokeStyle=accent;c.lineWidth=2;c.ellipse(x+a,b,23+n*8,45+n*7,n*.72,0,Math.PI*2);c.stroke();}}
+                       }
+                    }
+                  }else if(m.frontier){
                     const mode=m.frontier;
                     const ridge=(arr,color)=>poly(arr.map(([x0,y0])=>[x+x0,y*y0]),color);
                     if(mode==='dune') {oval(x+74,y-86,144,61,far);oval(x+212,y-56,143,52,soil);line([[x+30,y-92],[x+89,y-105],[x+174,y-82],[x+260,y-70]],accent,3);}
@@ -4809,7 +4868,7 @@
                     if(MAPS.indexOf(m)%3===0) html+='<h3 style="color:#fde68a">'+m.region+'</h3>'; 
                     html += '<div class="list-card" style="' + (isHere ? 'border-color:#38bdf8' : '') + '">' +
                         '<div><div style="font-weight:900;color:#7dd3fc">🗺️ ' + m.name + '</div>' +
-                        '<div style="font-size:11px;color:#cbd5e1">' + (m.hasBoss?'Trùm: '+m.boss.name:'Có quái tinh anh') + '</div></div>' +
+                        '<div style="font-size:11px;color:#cbd5e1">' + (m.city?'Thành an toàn · Không quái':m.hasBoss?'Trùm: '+m.boss.name:'Có quái tinh anh') + '</div></div>' +
                         '<button class="btn-mini btn-equip" style="flex:none;padding:7px 14px" data-goto="' + m.id + '">' + (isHere ? 'Đang ở đây' : 'Dịch chuyển') + '</button>' +
                         '</div>';
                 });
@@ -5958,6 +6017,7 @@
                 const next = MAPS.find(function (m) { return m.id === mapId; });
                 if (!next) return;
                 currentMap = next;
+                if(next.city){player.hp=player.maxHp;player.mp=player.maxMp;}
                 enemies.length = 0;
                 projectiles.length = 0;
                 drops.length = 0;
