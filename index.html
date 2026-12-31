@@ -1083,7 +1083,7 @@
             const cityRows=[["thanhvanthanh","Thanh Vân Thành",1,0,"Vân Kiều"],["linhhaithanh","Linh Hải Thành",25,6,"Hải Phố"],["cuutieuthanh","Cửu Tiêu Thành",43,12,"Tinh Nhai"]];
             const extraArt={};
             let adventureNo=25;
-            expansionGroups.slice(0,4).forEach(([region,...data],gi)=>{
+            expansionGroups.forEach(([region,...data],gi)=>{
                 const [top,light,far,soil,accent,names,style]=data, tag=region.split(' ').slice(0,2).join(' '), proto=originalMaps[gi%3];
                 const gearRegion=regionalGear.length;
                 regionalGear.push({merchant:'Thương Nhân '+tag,set:tag,pieces:['Linh Binh','Đạo Y','Hộ Uyển','Vân Ngoa','Linh Bội']});
@@ -1102,7 +1102,7 @@
             });
             const adventures=MAPS.slice();
             cityRows.forEach(([id,name,after,gearRegion,ward],ci)=>{
-                const by=adventures[after-1],next=adventures[after], order=MAPS.indexOf(by)+1;if(!next)return;
+                const by=adventures[after-1],next=adventures[after], order=MAPS.indexOf(by)+1;
                 const shades=[['#2a6476','#f1d399','#8a9d80','#424f4e','#fbe2a1'],['#23566a','#dbbf9c','#73939b','#3b5560','#f6e5c8'],['#272851','#bd99c8','#807494','#453e62','#fbe3b9']][ci];
                 const residents=[['Thành Chủ',240,'quest'],['Chưởng Quầy',470,'shop'],['Tuần Sứ Trấn Môn',900,'scout'],['Dược Sư',1250,'shop'],['Thợ Rèn',1580,'shop'],['Đăng Sứ',1900,'resident'],['Hộ Vệ',2280,'resident'],['Thư Lại',2610,'resident']].map(([role,x,kind],i)=>({id:id+'_'+i,name:role+' '+ward,role:kind,x,robe:shades[i%5],beard:i===0||i===4,dialogue:'Đây là '+name+', nơi đạo hữu có thể nghỉ chân. '+(i===2?'Qua cổng phải sẽ đến '+next.name+'.':'Hãy gặp Tuần Sứ Trấn Môn để hỏi đường tới '+next.name+'.')}));
                 const m={...by,id,name,region:'Tam Đại Tiên Thành',gearRegion,city:true,width:2930,frontier:'city',npcs:residents,mobs:[],boss:null,hasBoss:false};
